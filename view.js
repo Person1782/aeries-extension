@@ -74,7 +74,7 @@ const GradeView = (() => {
     function numberField(id, value, label, required = false) {
       const raw = fields.get(id) ?? value;
       const invalid = required || !!numberError(id, raw);
-      return `<input type="text" inputmode="${earnedField(id) ? 'text' : 'decimal'}" class="number" id="${id}" aria-label="${e(label)}" aria-invalid="${invalid}" value="${e(raw)}" placeholder="—" autocomplete="off">`;
+      return `<input type="text" inputmode="${earnedField(id) ? 'text' : 'decimal'}" class="number${String(raw).length > 5 ? ' wide' : ''}" id="${id}" aria-label="${e(label)}" aria-invalid="${invalid}" value="${e(raw)}" placeholder="—" autocomplete="off">`;
     }
     function markRead(key) {
       track.unread = track.unread.filter(id => id !== key);
@@ -243,7 +243,7 @@ const GradeView = (() => {
         ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${delta(impact)}</b>` : ''}</div>` : ''}`;
     }
 
-    function category(g, gi, calc, warning) {
+    function category(g, gi, calc, warning, editing) {
       const result = calc.groups[gi],
         isOpen = !folded.has(gi);
       const list = g.rows
@@ -252,7 +252,7 @@ const GradeView = (() => {
           ({ row: r }) =>
             r.added ||
             (r.name.toLowerCase().includes(search.toLowerCase()) &&
-              (filter === 'all' || (filter === 'missing' ? missing(r) : isNew(r))))
+              (filter === 'all' || (filter === 'missing' ? missing(r) || r === editing : isNew(r))))
         );
       if (!list.length && (search || filter !== 'all')) return '';
       function value(row) {
@@ -292,7 +292,7 @@ const GradeView = (() => {
             ? ''
             : `
         ${g.offset ? `<div class="info">Points outside visible rows ${draft ? numberField('offsetEarned:' + gi, g.offset.earned, 'Other earned') + ' / ' + numberField('offsetMax:' + gi, g.offset.possible, 'Other possible') + button('restore:' + gi, 'Reset', 'link') : num(g.offset.earned) + '/' + num(g.offset.possible)}. Estimates include this difference.</div>` : ''}
-        <div class="line headings">${columns.map(([k, v]) => button('sort:' + k, v + (sort === k ? (direction === 1 ? ' ↑' : ' ↓') : ''), k)).join('')}<span class="impact" title="Change in course percentage points">Impact</span></div>
+        <div class="line headings">${columns.map(([k, v]) => button('sort:' + k + ':' + gi, v + (sort === k ? (direction === 1 ? ' ↑' : ' ↓') : ''), k)).join('')}<span class="impact" title="Change in course percentage points">Impact</span></div>
         ${list.map(({ row, i }) => assignment(row, gi, i, calc, warning)).join('') || '<p class="info">No assignments yet.</p>'}
         ${draft ? button('add:' + gi, '+ Assignment', 'add link') : ''}`
         }
@@ -327,7 +327,7 @@ const GradeView = (() => {
           <text x="${x(day)}" y="190" text-anchor="middle">${label}</text>`;
       }
       return `<p class="muted">Estimated from visible scores by due date.</p>
-        <svg class="chart" viewBox="0 0 460 204" aria-label="Estimated grade percentage by due date">
+        <svg class="chart" viewBox="-12 0 472 204" aria-label="Estimated grade percentage by due date">
           ${axes}<path d="M52 16V166H430" stroke="var(--muted)" fill="none"/>
           <polyline points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
           ${xy.map(([cx, cy], i) => `<circle cx="${cx}" cy="${cy}" r="3.5" tabindex="0" data-point="${i}" fill="currentColor"><title>${date(pts[i].date)} · ${pct(pts[i].value)}</title></circle>`).join('')}</svg>
@@ -372,19 +372,19 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.9</small>`;
+          </details><small>Aeries Enhanced 0.1.10</small>`;
       }
       return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
 
-    function render() {
+    function render(editing) {
       const warning = book && validation();
       let body = '';
       const calc = draft ? calculate(draft) : original;
       if (!prefs.original) {
         if (book) {
           const groups = current()
-            .groups.map((g, i) => category(g, i, calc, warning))
+            .groups.map((g, i) => category(g, i, calc, warning, editing))
             .join('');
           body = `<main class="detail">${overview(calc, warning)}${controls(warning)}
             ${issue ? `<div class="notice">${e(issue)} Predictions paused. ${button('original', 'View original', 'link')}</div>` : ''}
@@ -404,6 +404,7 @@ const GradeView = (() => {
       }
       const dialog = root.querySelector('dialog');
       if (dialog) {
+        root.querySelector(`[data-action="${modal}"]`)?.focus({ preventScroll: true });
         if (modal === 'history') {
           dialog.addEventListener('focusin', highlightPoint);
           dialog.onmouseover = highlightPoint;
@@ -418,14 +419,28 @@ const GradeView = (() => {
 
     const get = id => root.querySelector('#' + CSS.escape(id));
     const toggle = (set, k) => (set.has(k) ? set.delete(k) : set.add(k));
-    function clearFields() {
-      fields.clear();
-      expanded = '';
-    }
     function reset() {
       draft = null;
-      clearFields();
+      fields.clear();
+      expanded = '';
       folded.clear();
+    }
+    // Only renumber fields after the removed row or category. Other drafts can be mid-edit.
+    function removeAdded(gi, ri) {
+      const index = ri ?? gi, part = ri == null ? 1 : 2;
+      const items = ri == null ? draft.groups : draft.groups[gi].rows;
+      if (!items[index]?.added) return;
+      items.splice(index, 1);
+      const saved = [...fields];
+      fields.clear();
+      for (const [id, raw] of saved) {
+        const parts = id.split(':');
+        if (ri == null || +parts[1] === gi) {
+          if (+parts[part] === index) continue;
+          if (+parts[part] > index) parts[part]--;
+        }
+        fields.set(parts.join(':'), raw);
+      }
     }
     function clearFilter() {
       search = '';
@@ -466,8 +481,9 @@ const GradeView = (() => {
           modal = name;
           break;
         case 'close':
+          root.querySelector('dialog').close();
           modal = '';
-          break;
+          return;
         case 'clear':
           if (
             !env.demo &&
@@ -494,6 +510,7 @@ const GradeView = (() => {
           break;
         case 'clearfilters':
           clearFilter();
+          focus = 'search';
           break;
         case 'edit':
           if (draft) reset();
@@ -509,11 +526,9 @@ const GradeView = (() => {
           draft.groups.push({ name: '', weight: 0, earned: 0, possible: 0, rows: [], added: true });
           break;
         case 'delgroup':
-          if (group.added) {
-            draft.groups.splice(gi, 1);
-            clearFields();
-            folded.clear();
-          }
+          removeAdded(gi);
+          folded.clear();
+          key = gi ? 'add:' + (gi - 1) : 'category';
           break;
         case 'add':
           focus = 'rowname:' + gi + ':' + group.rows.length;
@@ -523,16 +538,16 @@ const GradeView = (() => {
           group.rows[ri] = structuredClone(book.groups[gi].rows[ri]);
           fields.delete('score:' + gi + ':' + ri);
           fields.delete('max:' + gi + ':' + ri);
+          focus = 'score:' + gi + ':' + ri;
           break;
         case 'remove':
-          if (group.rows[ri].added) {
-            group.rows.splice(ri, 1);
-            clearFields();
-          }
+          removeAdded(gi, ri);
+          key = 'add:' + gi;
           break;
         case 'reweight':
           group.weight = book.groups[gi].weight;
           fields.delete('weight:' + gi);
+          focus = 'weight:' + gi;
           break;
         case 'restore':
           group.offset = structuredClone(book.groups[gi].offset);
@@ -561,6 +576,7 @@ const GradeView = (() => {
       }
       render();
       if (focus) get(focus)?.focus();
+      else if (!modal) root.querySelector(`[data-action="${key}"]`)?.focus();
     }
 
     function highlightPoint(ev) {
@@ -611,6 +627,7 @@ const GradeView = (() => {
           return;
       }
       render();
+      if (t.id) get(t.id)?.focus({ preventScroll: true });
     };
     root.oninput = ev => {
       const t = ev.target;
@@ -641,14 +658,14 @@ const GradeView = (() => {
           }
         }
       } else return;
-      render();
+      render(draft?.groups[a]?.rows[b]);
       const next = get(t.id);
       // Leave room to type a replacement until the user leaves a cleared field.
       if (raw === '' && next?.value) {
         next.value = '';
         next.onblur = () => { next.value = next.defaultValue; };
       }
-      next?.focus({ preventScroll: true });
+      next?.focus();
       next?.setSelectionRange(pos, pos);
     };
     render();

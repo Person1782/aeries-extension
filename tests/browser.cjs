@@ -241,12 +241,20 @@ function detail(changed = false) {
     await click('What if');
     assert.deepEqual(await columns(), initialColumns);
     const scoreInput = p.getByLabel('Writing prompt 2 earned');
+    const possible = p.getByLabel('Writing prompt 2 possible');
+    for (const field of [possible, p.getByLabel('Classwork & Homework weight'), scoreInput]) {
+      await field.focus();
+      assert.ok(await field.evaluate(el => {
+        const s = getComputedStyle(el);
+        return parseFloat(s.outlineWidth) > 0 && parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) <= 0;
+      }), 'The focus ring must stay inside the number field');
+    }
+    assert.equal(await scoreInput.evaluate(el => getComputedStyle(el, '::placeholder').color), 'rgba(0, 0, 0, 0)');
     const box = await scoreInput.boundingBox();
     await scoreInput.pressSequentially('18');
     assert.match(await text('.big.blue'), /97.04%/);
     assert.match(await text('.metrics'), /-0.39 pts overall/);
     assert.deepEqual(await scoreInput.boundingBox(), box);
-    const possible = p.getByLabel('Writing prompt 2 possible');
     await possible.fill('');
     await scoreInput.focus();
     assert.equal(await possible.inputValue(), '20');
@@ -279,6 +287,14 @@ function detail(changed = false) {
     assert.equal(await text('.big.blue'), '—');
     await scoreInput.fill('0');
     assert.doesNotMatch(await text('.big.blue'), /97.45/);
+    await click('Settings');
+    await p.locator('#zeros').check();
+    await click('Close');
+    await p.locator('#filter').selectOption('missing');
+    await scoreInput.selectText();
+    await p.keyboard.type('15');
+    assert.equal(await scoreInput.inputValue(), '15');
+    await p.locator('#filter').selectOption('all');
     await scoreInput.fill('');
     assert.match(await text('.big.blue'), /97.45%/);
     assert.doesNotMatch(await text('.ae'), /Score calculator|Predict my grade|Keep my letter grade/i);
@@ -304,6 +320,13 @@ function detail(changed = false) {
     assert.ok((await pinned.boundingBox()).y > 0);
     await click('Reset all');
     assert.match(await text('.big.blue'), /A\s*97\.45%/);
+    await p.locator('.headings .score').first().click();
+    await scoreInput.pressSequentially('79');
+    assert.ok(await scoreInput.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.getRootNode().elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+    }), 'A re-sorted score must stay clear of the sticky header');
+    await click('Reset all');
     await click('+ Category');
     await p.getByLabel('Category name').fill('Projects');
     await p.getByLabel('Projects weight').fill('-5');
@@ -322,8 +345,11 @@ function detail(changed = false) {
     assert.match(await p.locator('.category-heading').last().innerText(), /85%/);
     await p.getByLabel('Draft earned').fill('-.5');
     assert.match(await p.locator('.category-heading').last().innerText(), /-2\.5%/);
+    await scoreInput.fill('--');
     await click('Remove assignment');
     await click('Remove category');
+    assert.equal(await scoreInput.inputValue(), '--');
+    assert.equal(await text('.big.blue'), '—');
     await click('Reset all');
     await click('Done');
     await click('2 new');

@@ -214,8 +214,9 @@
 }
 .ae button:focus-visible,
 .ae select:focus-visible,
-.ae input:focus-visible {
-  outline: 3px solid #2785ff;
+.ae input:focus-visible,
+.ae .search:focus-within {
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 .ae svg {
@@ -298,7 +299,7 @@
   flex: 0 1 22cqw;
 }
 .ae .search input {
-  box-shadow: none;
+  outline: none;
   min-height: 28px;
   border: 0;
   background: transparent;
@@ -367,7 +368,6 @@
   font-size: 14px;
 }
 .ae .new-btn,
-.flag,
 .weight {
   color: var(--blue);
   font-size: 14px;
@@ -552,7 +552,11 @@
 .line .impact {
   text-align: right;
   font-size: 0.9em;
-  white-space: nowrap;
+}
+.line .percent,
+.line .impact,
+.category-heading strong {
+  overflow-wrap: anywhere;
 }
 .edited {
   background: #3c91ff0c;
@@ -619,11 +623,12 @@
 }
 .score-box {
   position: relative;
-  padding: 0 30px;
+  padding: 0 22px;
 }
 .score-box > span {
   display: flex;
   align-items: center;
+  gap: 3px;
   color: var(--muted);
   border-bottom: 1px solid var(--line);
 }
@@ -633,17 +638,23 @@
   top: 50%;
   transform: translateY(-50%);
 }
-.score-box > span:hover,
-.score-box:focus-within > span {
+.score-box > span:hover {
   border-color: var(--blue);
+}
+.score-box:focus-within > span {
+  border-color: transparent;
 }
 .ae input.number {
   width: 56px;
   min-height: 30px;
+  outline-offset: -2px;
   text-align: center;
   border-radius: 4px;
   padding: 4px 2px;
   font-weight: 500;
+}
+.ae input.number:focus::placeholder {
+  color: transparent;
 }
 .ae .score-box input {
   flex: 1;
@@ -652,13 +663,23 @@
   color: var(--ink);
   background: transparent;
 }
+.score-box:has(.wide) {
+  padding-left: 0;
+  font-size: 13px;
+}
+.score-box:has(.wide):not(:has(button)) {
+  padding-right: 0;
+}
+.ae .score-box:has(.wide) input {
+  field-sizing: content;
+  flex: auto;
+  width: auto;
+}
 .ae .edited .score-box input {
   color: var(--blue);
   font-weight: 600;
 }
 .ae .weight input {
-  width: 44px;
-  text-align: right;
   margin-right: 2px;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -666,7 +687,7 @@
   background: transparent;
 }
 .ae input[aria-invalid='true'] {
-  box-shadow: inset 0 0 0 2px var(--red);
+  outline: 2px solid var(--red);
 }
 .points .loss {
   text-align: center;
@@ -713,7 +734,11 @@
 .ae dialog label:not(.check) {
   justify-content: space-between;
 }
+.ae dialog .check {
+  flex-wrap: nowrap;
+}
 .ae input[type='checkbox'] {
+  flex: none;
   width: 18px;
   min-height: 18px;
   accent-color: var(--blue);
@@ -916,16 +941,13 @@
     gap: 4px;
   }
   .line {
-    grid-template-columns: minmax(0, 1fr) 124px;
+    grid-template-columns: minmax(0, 1fr) 136px;
   }
   .score-box {
-    padding: 0 20px;
+    padding-left: 0;
   }
   .ae .line .percent {
     display: none;
-  }
-  .ae input.number {
-    width: 43px;
   }
   .ae .search {
     font-size: 14px;
@@ -982,6 +1004,13 @@
   }
 }
 @container gradebook (max-width: 350px) {
+  .ae .assignments {
+    gap: 4px;
+  }
+  .ae .assignments #filter {
+    padding-right: 26px;
+    background-position: right 5px center;
+  }
   .big {
     gap: 0.15em;
   }
