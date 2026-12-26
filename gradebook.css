@@ -388,15 +388,27 @@
 .course .mark {
   font-size: clamp(20px, 2.1cqw, 26px);
   font-weight: 600;
-  min-width: 1.55em;
-  text-align: right;
 }
-.mark.a {
-  color: var(--green);
+.mark {
+  color: var(--muted);
+  min-width: 1.65em;
+  text-align: center;
+  border-radius: 0.22em;
 }
-.mark.b {
-  color: var(--blue);
-}
+.mark:not(:empty) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.mark[data-grade='A+'] { color: light-dark(#08752d, #96ed9d); }
+.mark[data-grade='A']  { color: var(--green); }
+.mark[data-grade='A-'] { color: light-dark(#007269, #63dbcf); }
+.mark[data-grade='B+'] { color: light-dark(#006b99, #73d2fa); }
+.mark[data-grade='B']  { color: var(--blue); }
+.mark[data-grade='B-'] { color: light-dark(#4a53b5, #b0b8ff); }
+.mark[data-grade='C+'] { color: light-dark(#776200, #e3db75); }
+.mark[data-grade='C']  { color: light-dark(#875a00, #f1cf66); }
+.mark[data-grade='C-'] { color: light-dark(#955000, #ffc264); }
+.mark[data-grade='D+'] { color: light-dark(#a04407, #ffb576); }
+.mark[data-grade='D']  { color: light-dark(#a93d0c, #ffa275); }
+.mark[data-grade='D-'] { color: light-dark(#ad3419, #ff997f); }
+.mark[data-grade='F']  { color: light-dark(#b32243, #ff97ab); }
 .overview {
   position: sticky;
   top: 0;
@@ -431,6 +443,7 @@
 }
 .big .mark {
   font: inherit;
+  line-height: 1.35;
 }
 .course-info {
   justify-content: space-between;
@@ -894,6 +907,7 @@
   }
   .overview.editing .numbers {
     justify-content: space-between;
+    flex-wrap: wrap;
   }
   .overview.editing .numbers > :first-child {
     text-align: left;
@@ -935,9 +949,6 @@
   .ae .weight {
     font-size: 12px;
   }
-  .course .mark {
-    min-width: 1.3em;
-  }
   .ae header .link {
     font-size: 14px;
   }
@@ -971,6 +982,9 @@
   }
 }
 @container gradebook (max-width: 350px) {
+  .big {
+    gap: 0.15em;
+  }
   .ae header:has(.link) {
     padding-inline: 10px;
   }

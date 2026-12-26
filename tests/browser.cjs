@@ -151,7 +151,16 @@ function detail(changed = false) {
     await click('What if');
     assert.equal(await p.getByRole('button', { name: 'Score calculator' }).count(), 0);
     assert.equal(await text('.big.blue .mark'), 'A');
-    await p.locator('input[id^="score:"]').first().fill('75');
+    const letterColor = selector => p.locator(selector).evaluate(el => getComputedStyle(el).color);
+    const actualColor = await letterColor('.big:not(.blue) .mark');
+    assert.equal(await letterColor('.big.blue .mark'), actualColor);
+    const colors = new Set([actualColor]);
+    for (const score of ['85', '65', '55', '75']) {
+      await p.locator('input[id^="score:"]').first().fill(score);
+      colors.add(await letterColor('.big.blue .mark'));
+    }
+    assert.equal(colors.size, 5);
+    assert.equal(await letterColor('.big:not(.blue) .mark'), actualColor);
     assert.match(await text('.big.blue'), /75%/);
     assert.equal(await text('.big.blue .mark'), 'C');
     await checkWidth();

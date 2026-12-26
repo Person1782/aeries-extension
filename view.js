@@ -14,7 +14,7 @@ const GradeView = (() => {
   const periodName = value => (value || '').replace(/^P?(?=\d)/i, 'Period ');
   const points = r => `${num(r.score)}/${num(r.max)}`;
   const badge = mark =>
-    mark ? `<b class="mark ${/^A/.test(mark) ? 'a' : /^B/.test(mark) ? 'b' : 'other'}">${e(mark)}</b>` : '';
+    mark ? `<b class="mark" data-grade="${e(mark.toUpperCase().replace('−', '-'))}">${e(mark)}</b>` : '';
   const paths = {
     back: 'm15 5-7 7 7 7',
     right: 'm9 5 7 7-7 7',
@@ -372,7 +372,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.8</small>`;
+          </details><small>Aeries Enhanced 0.1.9</small>`;
       }
       return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }

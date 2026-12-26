@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Aeries Enhanced",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "A lighter gradebook for Fremont Unified with inline What-If scores, grade history and new assignment indicators.",
   "permissions": ["storage"],
   "content_scripts": [
