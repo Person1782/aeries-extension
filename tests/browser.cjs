@@ -148,7 +148,7 @@ function detail(changed = false) {
     assert.equal(await p.locator('.dot').count(), 0);
     assert.equal(await p.locator('.titlecell img').count(), 0);
     assert.equal(await p.locator('.notice').count(), 0);
-    await click('What if');
+    await click('Edit');
     assert.equal(await p.getByRole('button', { name: 'Score calculator' }).count(), 0);
     assert.equal(await text('.big.blue .mark'), 'A');
     const letterColor = selector => p.locator(selector).evaluate(el => getComputedStyle(el).color);
@@ -175,7 +175,7 @@ function detail(changed = false) {
     await p.reload();
     await p.locator('.dot').first().waitFor();
     assert.match(await text('.metrics'), /\+5 pts/);
-    await click('What if');
+    await click('Edit');
     assert.equal(await p.getByLabel('New work earned').inputValue(), '');
     await p.getByLabel('New work earned').fill('18');
     assert.equal(await p.locator('.dot').count(), 2);
@@ -238,7 +238,7 @@ function detail(changed = false) {
     const columns = () => p.locator('.headings').first().evaluate(row =>
       Array.from(row.children, cell => cell.getBoundingClientRect().x));
     const initialColumns = await columns();
-    await click('What if');
+    await click('Edit');
     assert.deepEqual(await columns(), initialColumns);
     const scoreInput = p.getByLabel('Writing prompt 2 earned');
     const possible = p.getByLabel('Writing prompt 2 possible');
@@ -367,7 +367,7 @@ function detail(changed = false) {
     assert.equal(await p.locator('#point0.highlight').count(), 1);
     await click('Close');
     assert.doesNotMatch(await text('.ae'), /goal|pts to go|Score calculator/i);
-    console.log('Inline What-If, categories, scores, filters and chart OK');
+    console.log('Inline editing, categories, scores, filters and chart OK');
     for (const width of [1440, 1024, 820, 600, 390, 320]) {
       await p.setViewportSize({ width, height: 800 });
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'width ' + width);

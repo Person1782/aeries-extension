@@ -1,10 +1,10 @@
 # Aeries Enhanced
 
-A Chrome extension for Fremont Unified's student gradebook. It runs directly on the dashboard, Gradebook Summary and Gradebook Details pages at `https://fremontusd.aeries.net/student/`. The on-page **Original** switch brings back the school's controls. Changes in **What if** stay in the tab.
+A Chrome extension for Fremont Unified's student gradebook. It runs directly on the dashboard, Gradebook Summary and Gradebook Details pages at `https://fremontusd.aeries.net/student/`. The on-page **Original** switch brings back the school's controls. Edits stay in the current tab.
 
 ## Try it with sample grades
 
-Open `preview.html` in a browser. Click **What if** and enter **18** out of **20** for **Writing prompt 2**. The sample projection changes from 97.45% to 97.04%. Click **Reset all** to undo it. **All classes** opens the sample dashboard. The sidebar and Original view are illustrative. The preview works offline and resets on reload.
+Open `preview.html` in a browser. Click **Edit** and enter **18** out of **20** for **Writing prompt 2**. The sample projection changes from 97.45% to 97.04%. Click **Reset all** to undo it. **All classes** opens the sample dashboard. The sidebar and Original view are illustrative. The preview works offline and resets on reload.
 
 ## Load it in Chrome
 
@@ -18,11 +18,11 @@ No build step, account setup or package installation is needed to run the extens
 ## Using the gradebook
 
 - Choose a term on the class list. Click a class name to open it, or choose its missing or new count to filter the assignments. The class title opens the Aeries course selector.
-- The class picker, term and grade stay visible as you scroll. **What if** shows the projected letter and percentage beside the actual grade. Scroll to the top for settings and the **Original** switch.
+- The class picker, term and grade stay visible as you scroll. **Edit** shows the projected letter and percentage beside the actual grade. Scroll to the top for settings and the **Original** switch.
 - The actual letter comes from Aeries. For changes, the projected letter uses the displayed percentage and estimates A at 93%, A− at 90%, B+ at 87%, B at 83%, and the same pattern through D− at 60%. Your teacher’s cutoffs may differ.
 - Open an assignment name to see its dates, description and teacher notes when present. This also clears its blue new-work dot. Column headings sort within categories. Open **Grade history** to see estimated percentages by due date. Hover or focus a point to see its assignments.
 - **Impact** shows the change in course percentage points with that assignment included versus removed. For a simulated change, it compares the scenario to the same scenario with just that edit reversed. A drop rule can move to another row.
-- **What if** edits earned and possible points, adds assignments and categories and adjusts weights. A blank restores the recorded value. A typed zero counts. Enter possible points for a new score to see its effect. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.
+- Use **Edit** to change earned and possible points, add assignments and categories, and adjust weights. A blank restores the recorded value. A typed zero counts. Enter possible points for a new score to see its effect. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.
 - Earned points can be negative. For a penalty that removes two points without adding to the total possible, enter **-2 / 0** in a category with graded work. Possible points and category weights must be zero or higher.
 - The three-dot menu has appearance, zero highlighting and local tracking. Open **Advanced settings** for test-file tools.
 
