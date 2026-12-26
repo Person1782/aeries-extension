@@ -13,11 +13,11 @@ const main = body =>
    <section style="display:flex"><nav>${student}</nav><div id="AeriesFullPageContent">${body}</div></section>`;
 function summary(blank) {
   return main(
-    ['A (90%)', '(85%)', 'B+', '0%', '']
+    ['A (90%)', '(85%)', 'B+', '0%', '', 'F (−2.5%)']
       .map(
         (score, i) => `<table>
    <tr><td></td><td></td><td></td><td>Fall</td><td>P${i + 1}</td></tr>
-   <tr><td><div class="CardWithPeriod"><div class="TextHeading">${['English 1-A', 'Math', 'History', 'Physics', 'Test'][i]}</div>
+   <tr><td><div class="CardWithPeriod"><div class="TextHeading">${['English 1-A', 'Math', 'History', 'Physics', 'Test', 'Art'][i]}</div>
     Example, Teacher <span class="RightSide">${blank ? '' : score}</span><span class="footer">Missing: 0</span></div></td></tr></table>`
       )
       .join('')
@@ -91,7 +91,7 @@ function detail(changed = false) {
     assert.ok(requests.length >= 2);
     await p.locator('.course').first().waitFor();
     await checkWidth();
-    assert.equal(await p.locator('.course').count(), 5);
+    assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.subject').count(), 0);
     for (const mode of ['Original', 'Enhanced', 'Original', 'Enhanced']) {
       await click(mode);
@@ -110,6 +110,7 @@ function detail(changed = false) {
     assert.match(grades[2], /B\+/);
     assert.match(grades[3], /0%/);
     assert.match(grades[4], /Grade not shown/);
+    assert.match(grades[5], /-2\.5%/);
     await click('Original');
     assert.ok(await p.locator('.CardWithPeriod').first().isVisible());
     await checkWidth();
@@ -121,7 +122,7 @@ function detail(changed = false) {
     blank = true;
     await p.reload();
     await p.getByRole('button', { name: 'Retry' }).waitFor();
-    assert.equal(await p.locator('.course').count(), 5);
+    assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.notice').count(), 1);
     assert.doesNotMatch(await text('.glass'), /0%/);
     blank = false;
@@ -149,8 +150,10 @@ function detail(changed = false) {
     assert.equal(await p.locator('.notice').count(), 0);
     await click('What if');
     assert.equal(await p.getByRole('button', { name: 'Score calculator' }).count(), 0);
+    assert.equal(await text('.big.blue .mark'), 'A');
     await p.locator('input[id^="score:"]').first().fill('75');
     assert.match(await text('.big.blue'), /75%/);
+    assert.equal(await text('.big.blue .mark'), 'C');
     await checkWidth();
     await click('Original');
     assert.ok(await p.locator('[id$="_dlGN"]').isVisible());
@@ -238,9 +241,9 @@ function detail(changed = false) {
     await possible.fill('');
     await scoreInput.focus();
     assert.equal(await possible.inputValue(), '20');
-    assert.equal(await text('.big.blue'), '97.04%');
-    assert.equal(await p.locator('.big .mark').evaluate(el =>
-      getComputedStyle(el).fontSize === getComputedStyle(el.parentElement).fontSize), true);
+    assert.match(await text('.big.blue'), /97\.04%/);
+    assert.ok(await p.locator('.big .mark').evaluateAll(marks => marks.length === 2 &&
+      marks.every(el => getComputedStyle(el).fontSize === getComputedStyle(el.parentElement).fontSize)));
     const undo = p.getByRole('button', { name: 'Undo edit' });
     assert.match(await undo.getAttribute('title'), /Previously ungraded/);
     assert.doesNotMatch(await text('.line.edited'), /Was/);
@@ -249,10 +252,21 @@ function detail(changed = false) {
     await p.getByLabel('Writing prompt 1 earned').fill('15');
     assert.match(await undo.getAttribute('title'), /Restore 20\/20/);
     await click('Undo edit');
-    await scoreInput.fill('-5');
-    assert.match(await text('.notice'), /nonnegative/);
-    assert.equal(await scoreInput.getAttribute('aria-invalid'), 'true');
+    await scoreInput.pressSequentially('-5');
+    assert.equal(await scoreInput.getAttribute('aria-invalid'), 'false');
+    assert.equal(await text('.line.edited .percent'), '-25%');
+    assert.equal(await text('.line.edited .impact'), '-5.25 pts');
+    assert.match(await text('.big.blue'), /A-\s*91\.9%/);
+    await scoreInput.fill('−2.5');
+    await possible.fill('0');
+    assert.equal(await text('.line.edited .percent'), 'Penalty');
+    assert.match(await text('.big.blue'), /96\.8%/);
+    await possible.fill('-1');
+    assert.equal(await possible.getAttribute('aria-invalid'), 'true');
     assert.match(await text('.points .loss'), /0 to 100,000/);
+    await possible.fill('20');
+    await scoreInput.fill('-100001');
+    assert.equal(await scoreInput.getAttribute('aria-invalid'), 'true');
     assert.equal(await text('.big.blue'), '—');
     await scoreInput.fill('0');
     assert.doesNotMatch(await text('.big.blue'), /97.45/);
@@ -268,7 +282,7 @@ function detail(changed = false) {
       assert.equal(await text('.overview .mark'), 'A');
       assert.match(await text('.overview'), /97\.45%/);
       assert.ok((await p.locator('header').boundingBox()).y < 0);
-      assert.equal(await text('.big.blue'), '93.16%');
+      assert.match(await text('.big.blue'), /A\s*93\.16%/);
       const box = await pinned.boundingBox();
       assert.ok(Math.abs(box.y) < 1 && box.x + box.width <= width);
       assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -280,9 +294,11 @@ function detail(changed = false) {
     assert.equal(await pinned.count(), 1);
     assert.ok((await pinned.boundingBox()).y > 0);
     await click('Reset all');
-    assert.equal(await text('.big.blue'), '97.45%');
+    assert.match(await text('.big.blue'), /A\s*97\.45%/);
     await click('+ Category');
     await p.getByLabel('Category name').fill('Projects');
+    await p.getByLabel('Projects weight').fill('-5');
+    assert.equal(await p.getByLabel('Projects weight').getAttribute('aria-invalid'), 'true');
     await p.getByLabel('Projects weight').fill('5');
     assert.match(await text('.notice'), /105%/);
     await p.getByLabel('Classwork & Homework weight').fill('20');
@@ -295,6 +311,8 @@ function detail(changed = false) {
     await p.getByLabel('Draft possible').fill('20');
     assert.equal(await p.locator('.points .loss').count(), 0);
     assert.match(await p.locator('.category-heading').last().innerText(), /85%/);
+    await p.getByLabel('Draft earned').fill('-.5');
+    assert.match(await p.locator('.category-heading').last().innerText(), /-2\.5%/);
     await click('Remove assignment');
     await click('Remove category');
     await click('Reset all');

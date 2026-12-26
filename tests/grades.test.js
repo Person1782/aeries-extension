@@ -1,11 +1,26 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { calculate, impact, prepare, parseRule, history, round } = require('../grades.js');
+const { calculate, impact, prepare, parseRule, history, round, letter } = require('../grades.js');
 const row = (score, max = 100, factor = 1) => ({ score, max, factor });
 const group = (weight, ...rows) => ({ name: 'Tests', weight, rows });
 const book = (...groups) => ({ weighted: true, groups });
 const grade = b => calculate(b).percent;
 
+test('projected letters follow the displayed percentage and never turn a blank into an F', () => {
+  assert.deepEqual([null, -5, 59.99, 60, 63, 67, 70, 73, 77, 80, 83, 87, 89.99, 90, 92.995, 105].map(v => letter(v)),
+    ['', 'F', 'F', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'B+', 'A-', 'A', 'A']);
+  assert.equal(letter(91, 'A', 1), 'A');
+  assert.equal(letter(90, 'B+', -1), 'B+');
+  assert.equal(letter(null, 'A'), '');
+});
+test('negative scores and zero-point deductions count in points and weighted grades', () => {
+  const b = book(group(100, row(9, 10), row(-1.5, 5), row(-3, 0)));
+  for (const weighted of [false, true]) {
+    b.weighted = weighted;
+    assert.equal(grade(b), 30);
+    assert.equal(impact(b, 0, 2), -20);
+  }
+});
 test('weighted categories and scenario reset', () => {
   const actual = book(group(60, row(90)), group(40, row(80)));
   const scenario = structuredClone(actual);

@@ -3,6 +3,24 @@ const GradeMath = (() => {
   const round = value => Math.round((value + 1e-10) * 100) / 100;
   const percent = (earned, possible) => (possible > 0 ? (earned * 100) / possible : null);
 
+  // Estimate from the displayed percentage when the teacher's cutoffs aren't shown.
+  const scale = [
+    [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'],
+    [73, 'C'], [70, 'C-'], [67, 'D+'], [63, 'D'], [60, 'D-'], [-Infinity, 'F'],
+  ];
+  function letter(value, actual = '', change = 0) {
+    if (!Number.isFinite(value)) return '';
+    const score = round(value);
+    const estimate = scale.findIndex(([min]) => score >= min);
+    if (actual) {
+      if (!change) return actual;
+      // A higher percentage can't lower the published letter, or vice versa.
+      const current = scale.findIndex(([, mark]) => mark === actual.replace('−', '-'));
+      if (current >= 0 && (change > 0 ? estimate > current : estimate < current)) return actual;
+    }
+    return scale[estimate][1];
+  }
+
   // Apply one fully specified rule. Never silently ignore a second rule or a constraint.
   function parseRule(text) {
     const match = text.match(
@@ -169,6 +187,7 @@ const GradeMath = (() => {
   return {
     round,
     percent,
+    letter,
     parseRule,
     calculate,
     prepare,

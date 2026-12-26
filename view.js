@@ -32,7 +32,13 @@ const GradeView = (() => {
     `<button type="button" class="${cls}" data-action="${e(action)}" ${label ? `aria-label="${e(label)}" title="${e(title)}"` : ''}>${body}</button>`;
   const delta = v =>
     `<span class="${v < 0 ? 'loss' : v > 0 ? 'gain' : 'muted'}">${round(v) > 0 ? '+' : ''}${num(v)} pts</span>`;
-  const validNumber = v => /^(?:\d+\.?\d*|\.\d+)$/.test(v) && Number(v) <= 100000;
+  const earnedField = id => /^(score|offsetEarned):/.test(id);
+  function numberError(id, v) {
+    if (v == null || v === '') return '';
+    const min = earnedField(id) ? -100000 : 0;
+    if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(v) && v >= min && v <= 100000) return '';
+    return min < 0 ? 'Use −100,000 to 100,000' : 'Use 0 to 100,000';
+  }
   const option = (key, name, active) =>
     `<option value="${e(key)}" ${active ? 'selected' : ''}>${e(name)}</option>`;
   function courseOption(c, i) {
@@ -65,11 +71,10 @@ const GradeView = (() => {
     const missing = r => r.status === 'Missing' || (prefs.zeros && !r.excluded && r.score === 0);
     const changed = (r, base) =>
       !base || r.score !== base.score || r.max !== base.max || !!r.excluded !== !!base.excluded;
-    const invalidNumber = v => v != null && v !== '' && !validNumber(v);
     function numberField(id, value, label, required = false) {
       const raw = fields.get(id) ?? value;
-      const invalid = required || invalidNumber(raw);
-      return `<input type="text" inputmode="decimal" class="number" id="${id}" aria-label="${e(label)}" aria-invalid="${invalid}" value="${e(raw)}" placeholder="—" autocomplete="off">`;
+      const invalid = required || !!numberError(id, raw);
+      return `<input type="text" inputmode="${earnedField(id) ? 'text' : 'decimal'}" class="number" id="${id}" aria-label="${e(label)}" aria-invalid="${invalid}" value="${e(raw)}" placeholder="—" autocomplete="off">`;
     }
     function markRead(key) {
       track.unread = track.unread.filter(id => id !== key);
@@ -80,8 +85,9 @@ const GradeView = (() => {
     }
     function validation() {
       if (issue || !draft) return issue;
-      for (const value of fields.values()) {
-        if (invalidNumber(value)) return 'Enter a nonnegative number up to 100,000.';
+      for (const [id, value] of fields) {
+        const error = numberError(id, value);
+        if (error) return error + '.';
       }
       if (draft.groups.some(g => g.rows.some(r => r.score !== null && r.max === null)))
         return 'Enter possible points for the highlighted score.';
@@ -150,7 +156,9 @@ const GradeView = (() => {
       const changeInfo = change
         ? button('changes', delta(b.percent - track.last) + ' since last visit', 'muted')
         : track.changes.length ? button('changes', 'Score updates', 'link') : '';
-      const difference = !warning && calc.percent != null ? round(calc.percent - original.percent) : 0;
+      const projected = warning ? null : calc.percent;
+      const difference = projected == null ? 0 : round(projected - original.percent);
+      const mark = GradeMath.letter(projected, b.mark, difference);
       return `<div class="overview${draft ? ' editing' : ''}">
         <div class="who">
           <h1 title="${e(b.name)}"><span>${e(b.name)}</span>${picker}</h1>
@@ -158,7 +166,7 @@ const GradeView = (() => {
         </div>
         <div class="numbers">
           <div><div class="big">${badge(b.mark)}${pct(b.percent)}</div><small>${draft ? 'Actual' : 'Overall grade'}</small></div>
-          ${draft ? `<div><div class="big blue" role="status">${warning ? '—' : pct(calc.percent)}</div><small>Projected</small></div>` : ''}
+          ${draft ? `<div title="Estimated letter grade. Your teacher’s cutoffs may differ."><div class="big blue" role="status">${badge(mark)}${pct(projected)}</div><small>Projected</small></div>` : ''}
         </div>
       </div>
       <div class="course-info">
@@ -209,8 +217,8 @@ const GradeView = (() => {
         ? `<input class="name" id="rowname:${key}" value="${e(r.name)}" placeholder="Assignment name" aria-label="Assignment name">`
         : button('expand:' + key, e(r.name), 'rowname');
       const needsMax = r.score !== null && r.max === null;
-      const invalid = invalidNumber(fields.get('score:' + key)) || invalidNumber(fields.get('max:' + key));
-      const error = invalid ? 'Use 0 to 100,000' : needsMax ? 'Enter possible points' : '';
+      const error = numberError('score:' + key, fields.get('score:' + key)) ||
+        numberError('max:' + key, fields.get('max:' + key)) || (needsMax ? 'Enter possible points' : '');
       const score = draft
         ? `<div class="score-box"><span>${numberField('score:' + key, r.score, r.name + ' earned')} / ${numberField('max:' + key, r.max, r.name + ' possible', needsMax)}</span>
           ${!edited && !error ? '' : base
@@ -230,7 +238,7 @@ const GradeView = (() => {
         ${title}${status ? `<small class="flag">${status}</small>` : ''}</div>
         <span class="due">${date(r.due)}</span><span class="done">${date(r.done)}</span>
         <div class="points">${score}${r.factor && r.factor !== 1 ? `<small>×${num(r.factor)}</small>` : ''}</div>
-        <b class="percent">${r.score === null ? '—' : r.max === 0 ? 'Extra' : pct(percent(r.score, r.max))}</b>
+        <b class="percent">${r.score === null ? '—' : r.max === 0 ? (r.score < 0 ? 'Penalty' : 'Extra') : pct(percent(r.score, r.max))}</b>
         <div class="impact">${impact === null ? '—' : delta(impact)}</div></div>
         ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${delta(impact)}</b>` : ''}</div>` : ''}`;
     }
@@ -364,7 +372,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.7</small>`;
+          </details><small>Aeries Enhanced 0.1.8</small>`;
       }
       return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -607,9 +615,8 @@ const GradeView = (() => {
     root.oninput = ev => {
       const t = ev.target;
       if (t.tagName !== 'INPUT' || t.type !== 'text') return;
-      const [field, a, b] = t.id.split(':'),
-        raw = t.value,
-        value = validNumber(raw) ? +raw : null;
+      const [field, a, b] = t.id.split(':');
+      const raw = earnedField(t.id) ? t.value.replace('−', '-') : t.value;
       const pos = t.selectionStart;
       if (field === 'search') {
         search = raw;
@@ -621,6 +628,7 @@ const GradeView = (() => {
         if (field === 'rowname') row.name = raw;
         else if (field === 'groupname') g.name = raw;
         else {
+          const value = raw && !numberError(t.id, raw) ? Number(raw) : null;
           if (raw) fields.set(t.id, raw);
           else fields.delete(t.id);
           if (field === 'weight') g.weight = value ?? book.groups[a]?.weight ?? 0;

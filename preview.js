@@ -30,7 +30,7 @@
       groups,
     };
     c.percent = GradeMath.round(GradeMath.calculate(c).percent);
-    c.mark = c.percent >= 93 ? 'A' : c.percent >= 90 ? 'A−' : c.percent >= 87 ? 'B+' : 'B';
+    c.mark = GradeMath.letter(c.percent);
     c.missing = groups.flatMap(g => g.rows).filter(r => r.status === 'Missing').length;
     c.track = { unread: [], changes: [], last: null };
     return c;

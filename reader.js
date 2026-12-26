@@ -5,7 +5,7 @@ const AeriesReader = (() => {
   const find = (node, name) => node.querySelector('[id$="_subGBS_' + name + '"]');
   const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
   function number(value) {
-    const s = clean(value).replace(/,/g, '').replace(/%$/, '').trim();
+    const s = clean(value).replace('−', '-').replace(/,/g, '').replace(/%$/, '').trim();
     return /^-?(?:\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
   }
   function date(value) {
@@ -46,9 +46,9 @@ const AeriesReader = (() => {
       const info = lines(right).join(' ');
       const mark = info.match(/(?:^|\s)([A-F][+\-−]?|P|NP|CR|NC|I)(?=$|\s|\()/i)?.[1] || '';
       const raw =
-        info.match(/(\d+(?:\.\d+)?)\s*%/) ||
-        info.match(/\(\s*(\d+(?:\.\d+)?)\s*\)/) ||
-        info.match(/^(\d+(?:\.\d+)?)$/);
+        info.match(/([-−]?\d+(?:\.\d+)?)\s*%/) ||
+        info.match(/\(\s*([-−]?\d+(?:\.\d+)?)\s*\)/) ||
+        info.match(/^([-−]?\d+(?:\.\d+)?)$/);
       const footer = card.querySelector('[class*="footer" i]');
       const missingText = lines(footer).join(' ');
       const missing = missingText.match(/(\d+)\s*missing|missing(?: assignments)?\s*:?\s*(\d+)/i);
@@ -101,7 +101,7 @@ const AeriesReader = (() => {
     const right = card.querySelector('[class*="RightSide"]');
     // Aeries shows weighted points first, then raw points. A blank can still say "Complete 0 / 20".
     const raw = lines(right).join(' ');
-    const [shown, points = shown] = raw.matchAll(/(-?[\d,.]+)?\s*(?:\/|Max|Possible)\s*([\d,.]+)/gi);
+    const [shown, points = shown] = raw.matchAll(/([-−]?[\d,.]+)?\s*(?:\/|Max|Possible)\s*([\d,.]+)/gi);
     const max = number(points?.[2]);
     const weightedMax = number(shown?.[2]);
     const factor = weightedMax !== null && max > 0 ? weightedMax / max : 1;
