@@ -1,5 +1,9 @@
 (() => {
   const reader = AeriesReader;
+  const styles = fetch(chrome.runtime.getURL('gradebook.css'))
+    .then(r => r.ok ? r.text() : null)
+    .then(css => css && new CSSStyleSheet().replace(css))
+    .catch(() => null);
   const dashboard = /Dashboard\.aspx$/i.test(location.pathname);
   const detail = /GradebookDetails\.aspx$/i.test(location.pathname);
   const student = () => document.querySelector('.StudentName')?.textContent.trim() || '';
@@ -14,7 +18,7 @@
     notice,
     timer,
     revision = 0;
-  let waitingFor, lastStudent, errorTimer, lastView;
+  let waitingFor, lastStudent = student(), errorTimer, lastView;
 
   // Aeries positions dashboard widgets on resize, even when only Classes changed size.
   const layout = dashboard ? new ResizeObserver(() => window.dispatchEvent(new Event('resize'))) : null;
@@ -126,15 +130,19 @@
     if (view) lastView = { view, content: view.textContent };
     if (detail && select && requested) {
       const match = reader.matchOption(select, requested);
+      // Let Aeries install its menu handler before asking it to load another class.
+      if (!match?.selected && document.readyState !== 'complete') {
+        window.addEventListener('load', () => { if (current === revision) refresh(); }, { once: true });
+        return;
+      }
       requested = null;
       if (!match) return fallback('Choose the class and term in the original menu.');
       if (!match.selected) return switchTo(select, match);
     }
     try {
-      const prefs = await GradeTracking.prefs();
-      const book = detail ? reader.detail(document) : null;
-      const list = detail ? [] : await classes();
+      const [prefs, list] = await Promise.all([GradeTracking.prefs(), detail ? [] : classes()]);
       if (current !== revision || !page.isConnected || who !== student()) return;
+      const book = detail ? reader.detail(document) : null;
       if (detail ? !book : !list.length) return fallback('No supported gradebook found on this page.');
       const year = reader.schoolYear(document);
       const identity = who ? who + '|' + year : '';
@@ -147,14 +155,13 @@
           )
         : null;
       if (!book) await GradeTracking.decorate(identity, list, prefs.remember);
-      if (current !== revision || !page.isConnected || who !== student()) return;
+      const sheet = await styles;
+      if (!sheet || current !== revision || !page.isConnected || who !== student()) return;
       if (page.shadowRoot && page.shadowRoot !== shadow) return;
       shadow = page.shadowRoot || page.attachShadow({ mode: 'open' });
-      const link = document.createElement('link'),
-        root = document.createElement('div');
+      shadow.adoptedStyleSheets = [sheet];
+      const root = document.createElement('div');
       root.id = 'aeries-enhanced';
-      link.rel = 'stylesheet';
-      link.href = chrome.runtime.getURL('gradebook.css');
       const environment = {
         prefs,
         book,
@@ -175,18 +182,8 @@
         download: () => GradeFiles.download(book),
         importFile: file => GradeFiles.preview(file, root, refresh),
       };
-      link.onload = () => {
-        if (revision !== current) return;
-        try {
-          GradeView.mount(root, environment);
-        } catch {
-          fallback('This layout could not be displayed.');
-        }
-      };
-      link.onerror = () => {
-        if (current === revision) restore();
-      };
-      shadow.replaceChildren(link, root, original);
+      shadow.replaceChildren(root, original);
+      GradeView.mount(root, environment);
       root.addEventListener('keydown', ev => {
         if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault();
         ev.stopPropagation();
@@ -200,24 +197,19 @@
   }
 
   // Aeries can replace a gradebook in place after a menu change.
+  const data = '[id$="_subGBS_upEverything"],[id$="_subGBS_assignmentsView"],[id$="_subGBS_dlGN"],.CardWithPeriod';
+  const containers = '#AeriesFullPageContent,.classesSection,' + data;
   const observer = new MutationObserver(changes => {
     const changedStudent = lastStudent !== student();
     const changedBook = changes.some(
       c =>
-        (c.target.nodeType === 1 ? c.target : c.target.parentElement)?.closest(
-          '[id$="_subGBS_upEverything"],[id$="_subGBS_assignmentsView"],.CardWithPeriod'
-        ) ||
+        (c.target.nodeType === 1 ? c.target : c.target.parentElement)?.closest(data) ||
         [...c.addedNodes, ...c.removedNodes].some(
-          n =>
-            n.nodeType === 1 &&
-            (n.matches(
-              '#AeriesFullPageContent,.classesSection,[id$="_subGBS_assignmentsView"],.CardWithPeriod,[id$="_subGBS_upEverything"]'
-            ) ||
-              n.querySelector('.CardWithPeriod,[id$="_subGBS_assignmentsView"]'))
+          n => n.nodeType === 1 && (n.matches(containers) || n.querySelector(containers))
         )
     );
     if (!changedStudent && !changedBook) return;
-    if (changedStudent) {
+    if (changedStudent && lastStudent) {
       requested = null;
       filter = 'all';
       waitingFor = detail ? lastView : null;
@@ -226,7 +218,7 @@
     revision++;
     restore();
     clearTimeout(timer);
-    timer = setTimeout(refresh, 200);
+    timer = setTimeout(refresh, 32);
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   window.addEventListener('pageshow', ev => {

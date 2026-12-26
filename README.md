@@ -4,7 +4,7 @@ A Chrome extension for Fremont Unified's student gradebook. It runs directly on 
 
 ## Try it with sample grades
 
-Open `preview.html` in a browser. Click **Edit** and enter **18** out of **20** for **Writing prompt 2**. The sample projection changes from 97.45% to 97.04%. Click **Reset all** to undo it. **All classes** opens the sample dashboard. The sidebar and Original view are illustrative. The preview works offline and resets on reload.
+Open `preview.html` in a browser. Click the dash in the **Writing prompt 2** score and type **18**. The sample projection changes from 97.45% to 97.04%. Click **Reset all** to undo it. **All classes** opens the sample dashboard. The sidebar and Original view are illustrative. The preview works offline and resets on reload.
 
 ## Load it in Chrome
 
@@ -22,7 +22,8 @@ No build step, account setup or package installation is needed to run the extens
 - The actual letter comes from Aeries. For changes, the projected letter uses the displayed percentage and estimates A at 93%, A− at 90%, B+ at 87%, B at 83%, and the same pattern through D− at 60%. Your teacher’s cutoffs may differ.
 - Open an assignment name to see its dates, description and teacher notes when present. This also clears its blue new-work dot. Column headings sort within categories. Open **Grade history** to see estimated percentages by due date. Hover or focus a point to see its assignments.
 - **Impact** shows the change in course percentage points with that assignment included versus removed. For a simulated change, it compares the scenario to the same scenario with just that edit reversed. A drop rule can move to another row.
-- Use **Edit** to change earned and possible points, add assignments and categories, and adjust weights. A blank restores the recorded value. A typed zero counts. Enter possible points for a new score to see its effect. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.
+- Click either side of a score or a category weight to edit it directly. **+ Assignment** starts in possible points. Use **← / →** to move between earned and possible points, and **↑ / ↓** to move through the visible rows in the same column.
+- **Edit** also opens the controls for adding a category. A blank restores the recorded value. A typed zero counts. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.
 - Earned points can be negative. For a penalty that removes two points without adding to the total possible, enter **-2 / 0** in a category with graded work. Possible points and category weights must be zero or higher.
 - The three-dot menu has appearance, zero highlighting and local tracking. Open **Advanced settings** for test-file tools.
 

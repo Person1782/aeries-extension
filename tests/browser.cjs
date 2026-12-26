@@ -174,17 +174,17 @@ function detail(changed = false) {
     changed = true;
     await p.reload();
     await p.locator('.dot').first().waitFor();
-    assert.match(await text('.metrics'), /\+5 pts/);
+    assert.match(await text('.metrics'), /\+5%/);
     await click('Edit');
     assert.equal(await p.getByLabel('New work earned').inputValue(), '');
     await p.getByLabel('New work earned').fill('18');
     assert.equal(await p.locator('.dot').count(), 2);
     const second = await browser.newPage();
     await second.goto(p.url());
-    await second.getByRole('button', { name: 'Reading log' }).waitFor();
+    await second.getByRole('button', { name: 'Reading log', exact: true }).waitFor();
     await click('New work');
     assert.equal(await p.locator('.dot').count(), 1);
-    await second.getByRole('button', { name: 'Reading log' }).click();
+    await second.getByRole('button', { name: 'Reading log', exact: true }).click();
     await p.reload();
     await p.locator('.big').waitFor();
     assert.equal(await p.locator('.dot').count(), 0);
@@ -199,7 +199,7 @@ function detail(changed = false) {
       view.outerHTML = view.outerHTML;
     });
     await p.locator('.metrics').waitFor();
-    assert.doesNotMatch(await text('.metrics'), /\+5 pts/);
+    assert.doesNotMatch(await text('.metrics'), /\+5%/);
     console.log('New assignments, grade changes, read state and student isolation OK');
     await p.evaluate(() => {
       const menu = document.querySelector('[id$="_dlGN"]');
@@ -232,13 +232,62 @@ function detail(changed = false) {
     await goto('GradebookDetails');
     await p.getByText(/grading method is not supported/).waitFor();
     assert.ok(await p.locator('#AeriesFullPageContent').isVisible());
+    // The portal may insert the student's name and gradebook after startup.
+    await p.route('**/GradebookDetails.aspx?class=Math*', route =>
+      route.fulfill({ contentType: 'text/html', body: '<main></main>' }), { times: 1 });
+    await p.goto(base + 'GradebookDetails.aspx?class=Math&term=Fall&period=2');
+    await p.evaluate(html => {
+      document.querySelector('main').innerHTML = html;
+      document.querySelector('select').onchange = () => {
+        const view = document.querySelector('[id$="_assignmentsView"]');
+        view.outerHTML = view.outerHTML.replace('Essay &lt;', 'Algebra &lt;');
+      };
+    }, detail());
+    await p.getByRole('heading', { name: /Math/ }).first().waitFor();
+    assert.match(await text('.rowname'), /Algebra/);
+    // Some pages wire the native class picker only when the load event fires.
+    await p.route('**/GradebookDetails.aspx?class=Math*', route => route.fulfill({
+      contentType: 'text/html', body: detail() + `<script>
+        addEventListener('load', () => {
+          document.querySelector('select').onchange = () => {
+            const view = document.querySelector('[id$="_assignmentsView"]');
+            view.outerHTML = view.outerHTML.replace('Essay &lt;', 'Geometry &lt;');
+          };
+        });
+      </script>`
+    }), { times: 1 });
+    await p.reload();
+    await p.getByRole('heading', { name: /Math/ }).first().waitFor();
+    assert.match(await text('.rowname'), /Geometry/);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     console.log('In-place switching, settings, restricted pages and unsupported gradebook fallback OK');
     await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
     const columns = () => p.locator('.headings').first().evaluate(row =>
       Array.from(row.children, cell => cell.getBoundingClientRect().x));
     const initialColumns = await columns();
-    await click('Edit');
+    const active = () => p.locator('.ae').evaluate(el => el.getRootNode().activeElement?.id);
+    await p.locator('[data-action="max:0:0"]').click();
+    assert.equal(await active(), 'max:0:0');
+    await p.keyboard.type('30');
+    assert.equal(await p.getByLabel('Writing prompt 2 possible').inputValue(), '30');
+    for (const [key, id] of [['ArrowDown', 'max:0:1'], ['ArrowLeft', 'score:0:1'],
+      ['ArrowUp', 'score:0:0'], ['ArrowRight', 'max:0:0']]) {
+      await p.keyboard.press(key);
+      assert.equal(await active(), id);
+    }
+    await click('Done');
+    await click('+ Assignment');
+    assert.equal(await active(), 'max:0:10');
+    await p.keyboard.type('50');
+    await p.keyboard.press('ArrowLeft');
+    await p.keyboard.type('45');
+    assert.equal(await text('.line.edited .percent'), '90%');
+    await click('Done');
+    await p.locator('[data-action="weight:0"]').click();
+    assert.equal(await active(), 'weight:0');
+    await click('Done');
+    await p.locator('[data-action="score:0:0"]').click();
+    assert.equal(await active(), 'score:0:0');
     assert.deepEqual(await columns(), initialColumns);
     const scoreInput = p.getByLabel('Writing prompt 2 earned');
     const possible = p.getByLabel('Writing prompt 2 possible');
@@ -251,9 +300,12 @@ function detail(changed = false) {
     }
     assert.equal(await scoreInput.evaluate(el => getComputedStyle(el, '::placeholder').color), 'rgba(0, 0, 0, 0)');
     const box = await scoreInput.boundingBox();
+    const otherImpact = p.locator('.line:not(.headings) .impact').nth(1);
+    const before = await otherImpact.innerText();
     await scoreInput.pressSequentially('18');
+    assert.notEqual(await otherImpact.innerText(), before);
     assert.match(await text('.big.blue'), /97.04%/);
-    assert.match(await text('.metrics'), /-0.39 pts overall/);
+    assert.match(await text('.metrics'), /-0\.41% overall/);
     assert.deepEqual(await scoreInput.boundingBox(), box);
     await possible.fill('');
     await scoreInput.focus();
@@ -272,7 +324,7 @@ function detail(changed = false) {
     await scoreInput.pressSequentially('-5');
     assert.equal(await scoreInput.getAttribute('aria-invalid'), 'false');
     assert.equal(await text('.line.edited .percent'), '-25%');
-    assert.equal(await text('.line.edited .impact'), '-5.25 pts');
+    assert.equal(await text('.line.edited .impact'), '-5.54%');
     assert.match(await text('.big.blue'), /A-\s*91\.9%/);
     await scoreInput.fill('−2.5');
     await possible.fill('0');
@@ -294,6 +346,8 @@ function detail(changed = false) {
     await scoreInput.selectText();
     await p.keyboard.type('15');
     assert.equal(await scoreInput.inputValue(), '15');
+    await click('Undo edit');
+    assert.equal(await active(), 'filter');
     await p.locator('#filter').selectOption('all');
     await scoreInput.fill('');
     assert.match(await text('.big.blue'), /97.45%/);
@@ -336,6 +390,7 @@ function detail(changed = false) {
     await p.getByLabel('Classwork & Homework weight').fill('20');
     assert.equal(await p.locator('.notice').count(), 0);
     await p.locator('.add').last().click();
+    assert.equal(await active(), 'max:3:0');
     await p.getByLabel('Assignment name').fill('Draft');
     await p.getByLabel('Draft earned').fill('17');
     assert.equal(await text('.big.blue'), '—');

@@ -60,6 +60,22 @@ test('grade impact removes one edit without changing other rows', () => {
   assert.equal(impact(b, 0, 1), 15);
   assert.equal(grade(b), 85);
 });
+test('reusing category totals matches a full recalculation with drop rules and edits', () => {
+  const g = group(40, row(-1, 10), row(80), row(95), row(4, 0));
+  const b = book(g, group(60, row(8, 10, 0.5), row(90)));
+  for (const replace of ['nothing', 'best score', 'average score']) {
+    g.rule = { count: 1, replace };
+    const calc = calculate(b);
+    for (const original of [null, row(-5, 10)]) {
+      for (const i of g.rows.keys()) {
+        const copy = structuredClone(b);
+        copy.groups[0].rows[i] = original ?? row(null);
+        assert.equal(impact(b, 0, i, original, calc), round(calc.percent - grade(copy)));
+      }
+    }
+    assert.deepEqual(calc, calculate(b));
+  }
+});
 test('drop, average, best and points lost rules', () => {
   const g = group(100, row(5, 10), row(80), row(90));
   const b = book(g);

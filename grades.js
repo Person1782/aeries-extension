@@ -35,16 +35,15 @@ const GradeMath = (() => {
     };
   }
 
-  function total(group) {
-    const items = group.rows.filter(r => r.score !== null && r.max !== null && !r.excluded);
-    const regular = items.filter(r => r.max > 0);
+  function total(group, affected) {
     const rule = group.rule;
+    const regular = rule && group.rows.filter(r => r.score !== null && r.max > 0 && !r.excluded);
     let low = [],
       replacement = null;
     if (rule && regular.length) {
       const ratio = r => r.score / r.max;
       const rank = r => (rule.lostPoints ? (r.score - r.max) * (r.factor ?? 1) : ratio(r));
-      low = regular
+      low = affected ?? regular
         .slice()
         .sort((a, b) => rank(a) - rank(b))
         .slice(0, rule.count);
@@ -54,8 +53,9 @@ const GradeMath = (() => {
     }
     let earned = group.offset?.earned ?? 0,
       possible = group.offset?.possible ?? 0;
-    for (const row of items) {
-      const changed = low.includes(row);
+    for (const row of group.rows) {
+      if (row.score === null || row.max === null || row.excluded) continue;
+      const changed = rule && low.includes(row);
       if (changed && replacement === null) continue;
       const factor = row.factor ?? 1;
       earned += (changed ? replacement * row.max : row.score) * factor;
@@ -64,11 +64,11 @@ const GradeMath = (() => {
     return { earned, possible, percent: percent(earned, possible), affected: low };
   }
 
-  function calculate(book) {
+  function calculate(book, groups = book.groups.map(g => total(g))) {
     let earned = 0,
       possible = 0;
-    const groups = book.groups.map(group => {
-      const result = total(group);
+    groups.forEach((result, i) => {
+      const group = book.groups[i];
       if (!book.weighted) {
         earned += result.earned;
         possible += result.possible;
@@ -76,7 +76,6 @@ const GradeMath = (() => {
         earned += (result.percent / 100) * group.weight;
         possible += group.weight;
       }
-      return result;
     });
     return { groups, percent: percent(earned, possible) };
   }
@@ -149,20 +148,16 @@ const GradeMath = (() => {
     return '';
   }
 
-  function withRow(book, gi, ri, row) {
-    const groups = book.groups.slice(),
-      group = groups[gi];
-    const rows = group.rows.slice();
-    rows[ri] = row;
-    groups[gi] = { ...group, rows };
-    return { ...book, groups };
-  }
-
   // Compare with the same scenario minus one edit, keeping all other scores fixed.
-  function impact(book, gi, ri, original, after = calculate(book).percent) {
-    const row = book.groups[gi].rows[ri];
-    const before = calculate(withRow(book, gi, ri, original ?? { ...row, score: null })).percent;
-    return before === null || after === null ? null : round(after - before);
+  function impact(book, gi, ri, original, calc = calculate(book)) {
+    const group = book.groups[gi], groups = calc.groups.slice(), rows = group.rows.slice();
+    // Removing a non-dropped score leaves the lowest scores in place.
+    const low = groups[gi].affected;
+    const rerank = original || low.includes(rows[ri]);
+    rows[ri] = original ?? { score: null };
+    groups[gi] = total({ ...group, rows }, rerank ? undefined : low);
+    const before = calculate(book, groups).percent;
+    return before === null || calc.percent === null ? null : round(calc.percent - before);
   }
 
   // A reconstruction by due date, not a record of when the teacher posted marks.

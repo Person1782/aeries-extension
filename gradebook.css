@@ -519,6 +519,10 @@
   font-size: 14px;
 }
 @container gradebook (min-width: 771px) {
+  .ae .weight input,
+  .ae .weight button {
+    scroll-margin-top: var(--header-height);
+  }
   .category-heading {
     position: sticky;
     top: var(--header-height);
@@ -620,6 +624,19 @@
 .headings .score {
   text-align: center;
   justify-content: center;
+}
+.ae .editable {
+  min-height: 30px;
+  cursor: text;
+}
+.ae .points .editable:first-child {
+  padding-left: 8px;
+}
+.ae .points .editable + .editable {
+  padding-right: 8px;
+}
+.ae .editable:hover {
+  text-decoration: underline;
 }
 .score-box {
   position: relative;

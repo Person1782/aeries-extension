@@ -9,8 +9,11 @@ const GradeView = (() => {
       .replaceAll("'", '&#39;');
   const num = v => (Number.isFinite(v) ? String(round(v)) : '—');
   const pct = v => (Number.isFinite(v) ? num(v) + '%' : '—');
-  const date = v =>
-    v ? new Date(v + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+  const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+  function date(v) {
+    const time = v && Date.parse(v + 'T12:00:00');
+    return Number.isFinite(time) ? shortDate.format(time) : '—';
+  }
   const periodName = value => (value || '').replace(/^P?(?=\d)/i, 'Period ');
   const points = r => `${num(r.score)}/${num(r.max)}`;
   const badge = mark =>
@@ -30,8 +33,9 @@ const GradeView = (() => {
   }
   const button = (action, body, cls = '', label = '', title = label) =>
     `<button type="button" class="${cls}" data-action="${e(action)}" ${label ? `aria-label="${e(label)}" title="${e(title)}"` : ''}>${body}</button>`;
+  const editable = (id, text, label) => button(id, text, 'editable', label + ' ' + text, 'Click to edit');
   const delta = v =>
-    `<span class="${v < 0 ? 'loss' : v > 0 ? 'gain' : 'muted'}">${round(v) > 0 ? '+' : ''}${num(v)} pts</span>`;
+    `<span class="${v < 0 ? 'loss' : v > 0 ? 'gain' : 'muted'}">${round(v) > 0 ? '+' : ''}${pct(v)}</span>`;
   const earnedField = id => /^(score|offsetEarned):/.test(id);
   function numberError(id, v) {
     if (v == null || v === '') return '';
@@ -191,7 +195,7 @@ const GradeView = (() => {
         ${draft ? `<div class="editbar">${warning && !issue ? `<div class="notice" role="alert">${e(warning)}</div>` : '<span>Edits stay in this tab.</span>'}<i></i>${button('category', '+ Category', 'link')}${button('reset', 'Reset all', 'muted')}</div>` : ''}`;
     }
 
-    function assignment(r, gi, ri, calc, warning) {
+    function assignment(r, gi, ri, calc, warning, impactOnly = false) {
       const key = gi + ':' + ri,
         g = current().groups[gi],
         base = book.groups[gi]?.rows[ri];
@@ -199,7 +203,9 @@ const GradeView = (() => {
       const impact =
         warning || (!edited && r.score === null)
           ? null
-          : GradeMath.impact(current(), gi, ri, edited ? base : null, calc.percent);
+          : GradeMath.impact(current(), gi, ri, edited ? base : null, calc);
+      const effect = impact === null ? '—' : delta(impact);
+      if (impactOnly) return effect;
       const affected = calc.groups[gi].affected.includes(r);
       const status =
         !warning && affected
@@ -224,8 +230,9 @@ const GradeView = (() => {
           ${!edited && !error ? '' : base
             ? button('undo:' + key, icon('undo'), 'link', 'Undo edit', base.score === null ? 'Undo edit · Previously ungraded' : 'Undo edit · Restore ' + points(base))
             : button('remove:' + key, icon('close'), 'link', 'Remove assignment')}</div>${error ? `<small class="loss">${error}</small>` : ''}`
-        : points(r);
-      const extra = [
+        : editable('score:' + key, num(r.score) + '/', r.name + ' earned') +
+          editable('max:' + key, num(r.max), r.name + ' possible');
+      const extra = expanded === key && [
         r.assigned ? 'Assigned ' + date(r.assigned) : '',
         r.due ? 'Due ' + date(r.due) : '',
         r.done ? 'Completed ' + date(r.done) : '',
@@ -239,8 +246,8 @@ const GradeView = (() => {
         <span class="due">${date(r.due)}</span><span class="done">${date(r.done)}</span>
         <div class="points">${score}${r.factor && r.factor !== 1 ? `<small>×${num(r.factor)}</small>` : ''}</div>
         <b class="percent">${r.score === null ? '—' : r.max === 0 ? (r.score < 0 ? 'Penalty' : 'Extra') : pct(percent(r.score, r.max))}</b>
-        <div class="impact">${impact === null ? '—' : delta(impact)}</div></div>
-        ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${delta(impact)}</b>` : ''}</div>` : ''}`;
+        <div class="impact">${effect}</div></div>
+        ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${effect}</b>` : ''}</div>` : ''}`;
     }
 
     function category(g, gi, calc, warning, editing) {
@@ -280,7 +287,7 @@ const GradeView = (() => {
         <div class="category-heading"><div class="category-label">
         ${button('collapse:' + gi, icon(isOpen ? 'down' : 'right') + (g.added ? '' : e(g.name)), 'category-title', isOpen ? 'Collapse ' + g.name : 'Expand ' + g.name)}
         ${g.added ? `<input class="name" id="groupname:${gi}" placeholder="Category name" value="${e(g.name)}" aria-label="Category name">${button('delgroup:' + gi, icon('close'), 'link', 'Remove category')}` : ''}
-        ${book.weighted ? `<span class="weight">${draft ? numberField('weight:' + gi, g.weight, g.name + ' weight') : num(g.weight)}% of grade</span>` : ''}
+        ${book.weighted ? `<span class="weight">${draft ? numberField('weight:' + gi, g.weight, g.name + ' weight') + '% of grade' : editable('weight:' + gi, pct(g.weight) + ' of grade', g.name + ' weight')}</span>` : ''}
         ${draft && !g.added && g.weight !== book.groups[gi].weight ? button('reweight:' + gi, icon('undo'), 'link', 'Reset weight') : ''}
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
@@ -291,10 +298,10 @@ const GradeView = (() => {
           !isOpen
             ? ''
             : `
-        ${g.offset ? `<div class="info">Points outside visible rows ${draft ? numberField('offsetEarned:' + gi, g.offset.earned, 'Other earned') + ' / ' + numberField('offsetMax:' + gi, g.offset.possible, 'Other possible') + button('restore:' + gi, 'Reset', 'link') : num(g.offset.earned) + '/' + num(g.offset.possible)}. Estimates include this difference.</div>` : ''}
+        ${g.offset ? `<div class="info">Points outside visible rows ${draft ? numberField('offsetEarned:' + gi, g.offset.earned, 'Other earned') + ' / ' + numberField('offsetMax:' + gi, g.offset.possible, 'Other possible') + button('restore:' + gi, 'Reset', 'link') : editable('offsetEarned:' + gi, num(g.offset.earned) + '/', 'Other earned') + editable('offsetMax:' + gi, num(g.offset.possible), 'Other possible')}. Estimates include this difference.</div>` : ''}
         <div class="line headings">${columns.map(([k, v]) => button('sort:' + k + ':' + gi, v + (sort === k ? (direction === 1 ? ' ↑' : ' ↓') : ''), k)).join('')}<span class="impact" title="Change in course percentage points">Impact</span></div>
         ${list.map(({ row, i }) => assignment(row, gi, i, calc, warning)).join('') || '<p class="info">No assignments yet.</p>'}
-        ${draft ? button('add:' + gi, '+ Assignment', 'add link') : ''}`
+        ${button('add:' + gi, '+ Assignment', 'add link')}`
         }
         </section>`;
     }
@@ -372,15 +379,39 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.11</small>`;
+          </details><small>Aeries Enhanced 0.1.12</small>`;
       }
       return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
 
+    // Most keystrokes only change one row, the totals and the other rows' impacts.
+    function updateScores(editing, calc) {
+      root.querySelector('.course-info').remove();
+      root.querySelector('.overview').outerHTML = overview(calc, '');
+      for (const input of root.querySelectorAll('input[id^="score:"]')) {
+        const [, gi, ri] = input.id.split(':').map(Number);
+        const row = draft.groups[gi].rows[ri];
+        const line = input.closest('.line');
+        if (row === editing) {
+          const header = line.closest('.category').querySelector('.category-heading');
+          const result = calc.groups[gi];
+          header.querySelector('.subtotal').textContent = num(result.earned) + '/' + num(result.possible);
+          header.querySelector('strong').textContent = pct(result.percent);
+          line.outerHTML = assignment(row, gi, ri, calc, '');
+        } else {
+          const cell = line.querySelector('.impact');
+          const effect = assignment(row, gi, ri, calc, '', true);
+          if (cell.innerHTML !== effect) cell.innerHTML = effect;
+        }
+      }
+    }
     function render(editing) {
       const warning = book && validation();
       let body = '';
       const calc = draft ? calculate(draft) : original;
+      if (editing && !warning && !expanded && !root.querySelector('.notice') && filter !== 'missing' &&
+          sort !== 'score' && sort !== 'percent' && !draft.groups.some(g => g.rule))
+        return updateScores(editing, calc);
       if (!prefs.original) {
         if (book) {
           const groups = current()
@@ -452,12 +483,17 @@ const GradeView = (() => {
           message = 'Unable to save preferences.';
         });
     }
-    function action(key) {
+    function action(btn) {
+      let key = btn.dataset.action;
       const [name, a, b] = key.split(':'),
         gi = +a,
         ri = +b;
+      const direct = !draft && btn.matches('.editable, .add');
+      const anchor = el => (name === 'weight' ? el.closest('.category') : el).getBoundingClientRect().top;
+      const top = direct && anchor(btn);
+      if (direct) draft = structuredClone(book);
       const group = current()?.groups[gi];
-      let focus;
+      let focus = direct ? key : null;
       message = '';
       switch (name) {
         case 'dismiss':
@@ -531,7 +567,7 @@ const GradeView = (() => {
           key = gi ? 'add:' + (gi - 1) : 'category';
           break;
         case 'add':
-          focus = 'rowname:' + gi + ':' + group.rows.length;
+          focus = 'max:' + gi + ':' + group.rows.length;
           group.rows.push({ name: '', score: null, max: null, added: true });
           break;
         case 'undo':
@@ -575,8 +611,19 @@ const GradeView = (() => {
         }
       }
       render();
-      if (focus) get(focus)?.focus();
-      else if (!modal) root.querySelector(`[data-action="${key}"]`)?.focus();
+      if (focus) {
+        const input = get(focus);
+        if (!input) return get('filter')?.focus(); // Undo can remove a row from Missing.
+        input.focus({ preventScroll: true });
+        input.select();
+        if (direct) {
+          // Keep the clicked score in place as the editing controls appear above it.
+          let parent = root.getRootNode().host;
+          while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+          (parent || window).scrollBy(0, anchor(input) - top);
+        }
+        input.scrollIntoView({ block: 'nearest' });
+      } else if (!modal) root.querySelector(`[data-action="${key}"]`)?.focus();
     }
 
     function highlightPoint(ev) {
@@ -589,7 +636,22 @@ const GradeView = (() => {
     }
     root.onclick = ev => {
       const btn = ev.target.closest('button[data-action]');
-      if (btn) action(btn.dataset.action);
+      if (btn) action(btn);
+    };
+    root.onkeydown = ev => {
+      const t = ev.target;
+      if (!t.matches('input.number') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
+      if (!step) return;
+      const vertical = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+      const inputs = vertical
+        ? root.querySelectorAll(`input[id^="${t.id.split(':')[0]}:"]`)
+        : t.parentNode.querySelectorAll('input.number');
+      const next = inputs[Array.from(inputs).indexOf(t) + step];
+      if (!next) return;
+      ev.preventDefault();
+      next.select();
+      next.scrollIntoView({ block: 'nearest' });
     };
     root.onchange = ev => {
       const t = ev.target;
