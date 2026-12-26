@@ -1,0 +1,352 @@
+// Runs in a disposable browser profile. All district requests are intercepted here.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const dir = resolve(__dirname, '..');
+const base = 'https://fremontusd.aeries.net/student/';
+const select = `<select id="ctl00_MainContent_subGBS_dlGN"><option value="1">&lt;&lt; P1 - English 1-A- Fall 8/11/2026 - 12/18/2026 &gt;&gt;</option><option value="2">2 - Math - Fall 8/11/2026 - 12/18/2026</option></select>`;
+const student = '<span class="StudentName">Sample student</span>';
+// Only the native page container gets the space beside the sidebar.
+const main = body =>
+  `<!doctype html><meta charset="UTF-8"><style>body{margin:0}nav{width:min(230px,20vw)}#AeriesFullPageContent{flex:1;min-width:0}</style>
+   <section style="display:flex"><nav>${student}</nav><div id="AeriesFullPageContent">${body}</div></section>`;
+function summary(blank) {
+  return main(
+    ['A (90%)', '(85%)', 'B+', '0%', '']
+      .map(
+        (score, i) => `<table>
+   <tr><td></td><td></td><td></td><td>Fall</td><td>P${i + 1}</td></tr>
+   <tr><td><div class="CardWithPeriod"><div class="TextHeading">${['English 1-A', 'Math', 'History', 'Physics', 'Test'][i]}</div>
+    Example, Teacher <span class="RightSide">${blank ? '' : score}</span><span class="footer">Missing: 0</span></div></td></tr></table>`
+      )
+      .join('')
+  );
+}
+function detail(changed = false) {
+  const score = changed ? 95 : 90;
+  return main(`<div id="ctl00_MainContent_subGBS_upEverything">${select}
+   <span id="ctl00_MainContent_subGBS_lblTeacherName">Example, Teacher</span>
+   <div id="ctl00_MainContent_subGBS_assignmentsView">
+   <table><tr><th>Category</th><th>Perc</th><th>Points</th><th>Max</th><th>Perc</th><th>Mark</th></tr>
+   <tr><td>Essays</td><td>100%</td><td>${score}</td><td>100</td><td>${score}%</td><td>A</td></tr>
+   <tr><td>Total</td><td></td><td>${score}</td><td>100</td><td>${score}%</td><td>A</td></tr></table>
+   <div class="Card"><div class="TextHeading">1 - Essay &lt;img onerror=abc&gt;</div><div class="TextSubSectionCategory">Essays</div>
+   <div class="InlineData">Due Date: 12/15/2026</div><div class="InlineData">Date Completed: 12/14/2026</div>
+   <div class="RightSide">Score<div>${score} / 100</div><div>Complete ${score} / 100</div>${score}%</div></div>
+   ${changed ? '<div class="Card"><div class="TextHeading">2 - New work</div><div class="TextSubSectionCategory">Essays</div><div class="RightSide">Score<div> / 20</div><div>Complete 0 / 20</div>0%</div></div><div class="Card"><div class="TextHeading">3 - Reading log</div><div class="TextSubSectionCategory">Essays</div><div class="RightSide">Score<div> / 5</div></div></div>' : ''}
+   </div></div>`);
+}
+(async () => {
+  const browser = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
+    viewport: { width: 1366, height: 768 },
+  });
+  const errors = [],
+    requests = [];
+  let changed = false,
+    blank = false,
+    unsupported = false;
+  try {
+    await browser.route(/^https?:/, route => {
+      const { pathname } = new URL(route.request().url());
+      requests.push(route.request().method() + ' ' + pathname);
+      const body = pathname.includes('Dashboard')
+        ? main(`<h2>Classes</h2><div class="classesSection"><div style="height:900px">Dashboard fallback</div></div>
+            <aside style="position:absolute">Calendar</aside>
+            <script>
+              const classes = document.querySelector('.classesSection');
+              function layout() { document.querySelector('aside').style.top = classes.getBoundingClientRect().bottom + 'px'; }
+              addEventListener('resize', layout);
+              layout();
+            </script>`)
+        : pathname.includes('Summary')
+          ? summary(blank)
+          : pathname.includes('Details')
+            ? unsupported
+              ? detail().replace('Points', 'Summative Pts')
+              : detail(changed)
+            : main('Sign in');
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    const p = browser.pages()[0];
+    p.setDefaultTimeout(3500);
+    p.on('pageerror', err => errors.push(err.message));
+    const click = name => p.getByRole('button', { name, exact: true }).first().click();
+    const text = s => p.locator(s).first().innerText();
+    const goto = async page => p.goto(base + page + '.aspx');
+    async function checkWidth() {
+      for (const width of [1512, 1280, 1024, 800, 480, 400, 1366]) {
+        await p.setViewportSize({ width, height: 768 });
+        const { x, width: panel } = await p.locator('.ae').boundingBox();
+        assert.equal(x, (await p.locator('nav').boundingBox()).width);
+        assert.equal(x + panel, width, 'Gradebook must fill the space beside the sidebar');
+      }
+    }
+    await goto('LoginParent');
+    assert.equal(await p.locator('#aeries-enhanced').count(), 0);
+    await goto('Dashboard');
+    assert.ok(requests.length >= 2);
+    await p.locator('.course').first().waitFor();
+    await checkWidth();
+    assert.equal(await p.locator('.course').count(), 5);
+    assert.equal(await p.locator('.subject').count(), 0);
+    for (const mode of ['Original', 'Enhanced', 'Original', 'Enhanced']) {
+      await click(mode);
+      await p.waitForFunction(() =>
+        Math.abs(document.querySelector('aside').getBoundingClientRect().top -
+          document.querySelector('.classesSection').getBoundingClientRect().bottom) < 1);
+      assert.equal(await p.getByRole('heading', { name: 'Classes' }).count(), 1);
+      assert.equal(await p.getByText('Dashboard fallback').isVisible(), mode === 'Original');
+    }
+    console.log('Dashboard and restricted URL match OK');
+    await click('View all grades');
+    await p.locator('.course').first().waitFor();
+    const grades = await p.locator('.course').allInnerTexts();
+    await checkWidth();
+    assert.match(grades[1], /85%/);
+    assert.match(grades[2], /B\+/);
+    assert.match(grades[3], /0%/);
+    assert.match(grades[4], /Grade not shown/);
+    await click('Original');
+    assert.ok(await p.locator('.CardWithPeriod').first().isVisible());
+    await checkWidth();
+    await p.reload();
+    await p.getByRole('button', { name: 'Enhanced' }).waitFor();
+    assert.ok(await p.locator('.CardWithPeriod').first().isVisible());
+    await click('Enhanced');
+    console.log('Partial grades, actual zero, blank, switching and preferences OK');
+    blank = true;
+    await p.reload();
+    await p.getByRole('button', { name: 'Retry' }).waitFor();
+    assert.equal(await p.locator('.course').count(), 5);
+    assert.equal(await p.locator('.notice').count(), 1);
+    assert.doesNotMatch(await text('.glass'), /0%/);
+    blank = false;
+    await click('Retry');
+    await p.getByText('85%', { exact: true }).waitFor();
+    await click('English 1-A');
+    await p.locator('.big').first().waitFor();
+    await checkWidth();
+    assert.ok(await p.locator('[id$="_dlGN"]').isHidden());
+    assert.match(await text('h1'), /English 1-A/);
+    assert.match(await text('.big'), /90%/);
+    assert.equal(await p.locator('.subject').count(), 0);
+    assert.equal(await p.getByRole('button', { name: 'Finals', exact: true }).count(), 0);
+    assert.deepEqual(await p.locator('#course option').allTextContents(), ['English 1-A · Fall 2026 · P1', 'Math · Fall 2026 · P2']);
+    assert.equal(await p.locator('#course').evaluate(el => getComputedStyle(el).fontSize), '14px');
+    assert.equal(await p.locator('#filter').evaluate(el => getComputedStyle(el).backgroundPositionY), '50%');
+    await click('Grade history');
+    assert.equal(await p.locator('.chart circle').count(), 1);
+    assert.deepEqual(await p.locator('.chart text').allTextContents(), ['89%', '90%', '91%', 'Dec 15']);
+    await click('Close');
+    assert.match(await text('.line:not(.headings)'), /Dec 15[\s\S]*Dec 14[\s\S]*90\/100/);
+    assert.equal(await p.getByText(/Points outside visible/).count(), 0);
+    assert.equal(await p.locator('.dot').count(), 0);
+    assert.equal(await p.locator('.titlecell img').count(), 0);
+    assert.equal(await p.locator('.notice').count(), 0);
+    await click('What if');
+    assert.equal(await p.getByRole('button', { name: 'Score calculator' }).count(), 0);
+    await p.locator('input[id^="score:"]').first().fill('75');
+    assert.match(await text('.big.blue'), /75%/);
+    await checkWidth();
+    await click('Original');
+    assert.ok(await p.locator('[id$="_dlGN"]').isVisible());
+    assert.match(await text('.RightSide'), /90/);
+    await click('Enhanced');
+    await click('Reset all');
+    assert.match(await text('.big.blue'), /90%/);
+    console.log('Live extension on sample school markup, original view preservation and reset OK');
+    changed = true;
+    await p.reload();
+    await p.locator('.dot').first().waitFor();
+    assert.match(await text('.metrics'), /\+5 pts/);
+    await click('What if');
+    assert.equal(await p.getByLabel('New work earned').inputValue(), '');
+    await p.getByLabel('New work earned').fill('18');
+    assert.equal(await p.locator('.dot').count(), 2);
+    const second = await browser.newPage();
+    await second.goto(p.url());
+    await second.getByRole('button', { name: 'Reading log' }).waitFor();
+    await click('New work');
+    assert.equal(await p.locator('.dot').count(), 1);
+    await second.getByRole('button', { name: 'Reading log' }).click();
+    await p.reload();
+    await p.locator('.big').waitFor();
+    assert.equal(await p.locator('.dot').count(), 0);
+    await second.close();
+    await p.evaluate(() => {
+      document.querySelector('.StudentName').textContent = 'Another student';
+    });
+    await p.getByText(/Waiting for Aeries/).waitFor();
+    assert.equal(await p.locator('.metrics').count(), 0);
+    await p.evaluate(() => {
+      const view = document.querySelector('[id$="_assignmentsView"]');
+      view.outerHTML = view.outerHTML;
+    });
+    await p.locator('.metrics').waitFor();
+    assert.doesNotMatch(await text('.metrics'), /\+5 pts/);
+    console.log('New assignments, grade changes, read state and student isolation OK');
+    await p.evaluate(() => {
+      const menu = document.querySelector('[id$="_dlGN"]');
+      menu.addEventListener('change', () => {
+        setTimeout(() => {
+          const view = document.querySelector('[id$="_assignmentsView"]');
+          view.outerHTML = view.outerHTML.replaceAll('95', '85').replace('Essay &lt;', 'Trigonometry &lt;');
+        }, 150);
+      });
+    });
+    await p.getByLabel('Switch class').selectOption('1');
+    await p.getByRole('heading', { name: /Math/ }).first().waitFor();
+    assert.match(await text('.big'), /85%/);
+    assert.match(await text('.details'), /Period 2/);
+    assert.equal(await p.locator('.dot').count(), 0);
+    assert.match(p.url(), /class=Math/);
+    await click('Original');
+    assert.equal(await p.locator('[id$="_dlGN"]').inputValue(), '2');
+    await click('Enhanced');
+    await click('Settings');
+    assert.doesNotMatch(await text('dialog'), /goal/i);
+    await p.getByLabel('Appearance').selectOption('dark');
+    assert.equal(await p.locator('.ae.dark').count(), 1);
+    await p.getByLabel('Appearance').selectOption('light');
+    await p.getByLabel('Remember grades', { exact: false }).click();
+    await p.locator('dialog').waitFor({ state: 'detached' });
+    await p.locator('.big').waitFor();
+    assert.doesNotMatch(await text('.metrics'), /goal|pts to go/i);
+    unsupported = true;
+    await goto('GradebookDetails');
+    await p.getByText(/grading method is not supported/).waitFor();
+    assert.ok(await p.locator('#AeriesFullPageContent').isVisible());
+    assert.ok(requests.every(r => r.startsWith('GET ')));
+    console.log('In-place switching, settings, restricted pages and unsupported gradebook fallback OK');
+    await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
+    await click('What if');
+    const scoreInput = p.getByLabel('Writing prompt 2 earned');
+    const box = await scoreInput.boundingBox();
+    await scoreInput.pressSequentially('18');
+    assert.match(await text('.big.blue'), /97.04%/);
+    assert.match(await text('.metrics'), /-0.39 pts overall/);
+    assert.deepEqual(await scoreInput.boundingBox(), box);
+    const possible = p.getByLabel('Writing prompt 2 possible');
+    await possible.fill('');
+    await scoreInput.focus();
+    assert.equal(await possible.inputValue(), '20');
+    assert.equal(await text('.big.blue'), '97.04%');
+    assert.equal(await p.locator('.big .mark').evaluate(el =>
+      getComputedStyle(el).fontSize === getComputedStyle(el.parentElement).fontSize), true);
+    const undo = p.getByRole('button', { name: 'Undo edit' });
+    assert.match(await undo.getAttribute('title'), /Previously ungraded/);
+    assert.doesNotMatch(await text('.line.edited'), /Was/);
+    await click('Undo edit');
+    assert.equal(await scoreInput.inputValue(), '');
+    await p.getByLabel('Writing prompt 1 earned').fill('15');
+    assert.match(await undo.getAttribute('title'), /Restore 20\/20/);
+    await click('Undo edit');
+    await scoreInput.fill('-5');
+    assert.match(await text('.notice'), /nonnegative/);
+    assert.equal(await scoreInput.getAttribute('aria-invalid'), 'true');
+    assert.match(await text('.points .loss'), /0 to 100,000/);
+    assert.equal(await text('.big.blue'), '—');
+    await scoreInput.fill('0');
+    assert.doesNotMatch(await text('.big.blue'), /97.45/);
+    await scoreInput.fill('');
+    assert.match(await text('.big.blue'), /97.45%/);
+    assert.doesNotMatch(await text('.ae'), /Score calculator|Predict my grade|Keep my letter grade/i);
+    const pinned = p.locator('header .context');
+    const finalScore = p.getByLabel('Semester final earned');
+    for (const width of [1366, 771, 390, 320]) {
+      await p.setViewportSize({ width, height: 560 });
+      await finalScore.scrollIntoViewIfNeeded();
+      await pinned.waitFor({ state: 'visible' });
+      await finalScore.fill('76');
+      assert.equal(await text('.context .mark'), 'A');
+      assert.match(await text('.context'), /97\.45%/);
+      assert.match(await text('.context .blue'), /93\.16%/);
+      assert.equal(await text('.big.blue'), '93.16%');
+      const box = await pinned.boundingBox();
+      assert.ok(box.y >= 0 && box.y < 100 && box.x + box.width <= width);
+      assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth && parseFloat(getComputedStyle(el).fontSize) >= 20));
+      await finalScore.fill('');
+    }
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await pinned.waitFor({ state: 'hidden' });
+    await click('Reset all');
+    assert.equal(await text('.big.blue'), '97.45%');
+    await click('+ Category');
+    await p.getByLabel('Category name').fill('Projects');
+    await p.getByLabel('Projects weight').fill('5');
+    assert.match(await text('.notice'), /105%/);
+    await p.getByLabel('Classwork & Homework weight').fill('20');
+    assert.equal(await p.locator('.notice').count(), 0);
+    await p.locator('.add').last().click();
+    await p.getByLabel('Assignment name').fill('Draft');
+    await p.getByLabel('Draft earned').fill('17');
+    assert.equal(await text('.big.blue'), '—');
+    assert.match(await text('.points .loss'), /possible points/);
+    await p.getByLabel('Draft possible').fill('20');
+    assert.equal(await p.locator('.points .loss').count(), 0);
+    assert.match(await p.locator('.category-heading').last().innerText(), /85%/);
+    await click('Remove assignment');
+    await click('Remove category');
+    await click('Reset all');
+    await click('Done');
+    await click('2 new');
+    assert.equal(await p.locator('.rowname').count(), 2);
+    await click('2 new');
+    await p.getByLabel('Search assignments').fill('Sonnet');
+    assert.equal(await p.locator('.rowname').count(), 1);
+    await p.getByLabel('Search assignments').fill('');
+    await click('Grade history');
+    assert.ok((await p.locator('.chart circle').count()) > 1);
+    const labels = await p.locator('.chart text').allTextContents();
+    assert.ok(labels.filter(label => label.endsWith('%')).length >= 2);
+    assert.equal(labels.filter(label => /^[A-Z][a-z]{2} \d+$/.test(label)).length, 4);
+    await p.locator('.chart circle').first().focus();
+    assert.equal(await p.locator('#point0.highlight').count(), 1);
+    await click('Close');
+    assert.doesNotMatch(await text('.ae'), /goal|pts to go|Score calculator/i);
+    console.log('Inline What-If, categories, scores, filters and chart OK');
+    for (const width of [1440, 1024, 820, 600, 390, 320]) {
+      await p.setViewportSize({ width, height: 800 });
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'width ' + width);
+    }
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await click('All classes');
+    assert.doesNotMatch(await text('.ae'), /goal|pts to go/i);
+    await click('View all grades');
+    assert.match(await text('.ae h2'), /Gradebook/);
+    await click('World History');
+    await click('1 rule');
+    assert.match(await text('.info'), /Drop the Lowest/);
+    assert.match(await text('.flag'), /Dropped/);
+    await click('All classes');
+    await click('Chemistry Lab');
+    await p.getByLabel('Filter assignments').selectOption('missing');
+    assert.equal(await p.locator('.rowname').count(), 1);
+    assert.match(await text('.flag'), /Missing/);
+    await click('Settings');
+    assert.ok(await p.getByLabel('Developer tools').isHidden());
+    await p.getByText('Advanced settings').click();
+    await p.getByLabel('Developer tools').click();
+    const ready = p.waitForEvent('download');
+    await click('Export test data');
+    const data = require('node:fs').readFileSync(await (await ready).path(), 'utf8');
+    assert.doesNotMatch(data, /Wong|Practice set|Chemistry Lab/);
+    await p
+      .locator('#load')
+      .setInputFiles({ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(data) });
+    await p.getByRole('heading', { name: 'Test file' }).waitFor();
+    assert.match(await text('.big'), /93%/);
+    await click('All classes');
+    assert.match(await text('h1'), /Chemistry Lab/);
+    console.log('Rule labels, missing work, redaction, local import and return OK');
+    assert.deepEqual(errors, []);
+    console.log('Responsive widths and browser errors OK');
+  } finally {
+    await browser.close();
+  }
+})();

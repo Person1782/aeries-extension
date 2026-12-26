@@ -1,0 +1,120 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { calculate, impact, prepare, parseRule, history, round } = require('../grades.js');
+const row = (score, max = 100, factor = 1) => ({ score, max, factor });
+const group = (weight, ...rows) => ({ name: 'Tests', weight, rows });
+const book = (...groups) => ({ weighted: true, groups });
+const grade = b => calculate(b).percent;
+
+test('weighted categories and scenario reset', () => {
+  const actual = book(group(60, row(90)), group(40, row(80)));
+  const scenario = structuredClone(actual);
+  scenario.groups[0].weight = 50;
+  scenario.groups[1].weight = 30;
+  scenario.groups.push(group(20, row(95)));
+  assert.equal(grade(scenario), 88);
+  assert.equal(grade(actual), 86);
+});
+test('empty, excluded and zero-weight rows do not masquerade as scored zeros', () => {
+  const g = group(100, row(null), { ...row(72), excluded: true });
+  const b = book(g, group(0, row(10)));
+  assert.equal(grade(b), null);
+  g.rows.push(row(0));
+  assert.equal(grade(b), 0);
+  g.rows.push(row(80));
+  assert.equal(grade(b), 40);
+});
+test('total points, multipliers and extra credit', () => {
+  const b = { weighted: false, groups: [group(null, row(4, 5, 2), row(5, 10), row(4, 0))] };
+  assert.equal(grade(b), 85);
+  assert.equal(impact(b, 0, 2), 20);
+});
+test('an ungraded final can have blank totals but a partial category cannot', () => {
+  const b = book(group(80, row(92)), group(20, row(null)));
+  Object.assign(b.groups[0], { earned: 92, possible: 100, percent: 92 });
+  Object.assign(b.groups[1], { earned: null, possible: null, percent: null });
+  b.percent = 92;
+  assert.equal(prepare(b), '');
+  assert.equal(round(grade(b)), 92);
+  b.groups[0].earned = null;
+  assert.match(prepare(b), /Incomplete/);
+});
+test('grade impact removes one edit without changing other rows', () => {
+  const b = book(group(100, row(70), row(100)));
+  assert.equal(impact(b, 0, 0, row(50)), 10);
+  assert.equal(impact(b, 0, 1), 15);
+  assert.equal(grade(b), 85);
+});
+test('drop, average, best and points lost rules', () => {
+  const g = group(100, row(5, 10), row(80), row(90));
+  const b = book(g);
+  for (const [replace, expected] of [
+    ['Nothing', 85],
+    ['Best Score', (179 / 210) * 100],
+    ['Average Score', ((170 + 22 / 3) / 210) * 100],
+  ]) {
+    g.rule = parseRule(
+      'Rule 1 - Drop the Lowest 1 Scores in Tests According To % Score and Replace with ' + replace + '.'
+    );
+    assert.equal(round(grade(b)), round(expected));
+  }
+  g.rule = parseRule(
+    'Drop the Lowest 1 Scores in Tests According To Negative Weight and Replace with Nothing.'
+  );
+  assert.equal(round(grade(b)), 86.36);
+});
+test('an unclear rule pauses predictions', () => {
+  const b = book(group(100, row(90)));
+  b.percent = 90;
+  b.groups[0].rules = ['drop', 'drop'];
+  assert.match(prepare(b), /rules/);
+});
+test('repeated drop rules need exactly one matching earned and possible total', () => {
+  const text = 'Drop the Lowest 1 Scores in Tests According To % Score and Replace with Nothing.';
+  for (const count of [1, 2]) {
+    const g = {
+      ...group(100, row(50), row(80), row(100)),
+      earned: count === 1 ? 180 : 100,
+      possible: count === 1 ? 200 : 100,
+      rules: ['Rule 1 - ' + text, 'Rule 2 - ' + text],
+    };
+    const b = { ...book(g), percent: count === 1 ? 90 : 100 };
+    assert.equal(prepare(b), '');
+    assert.equal(g.rule.count, count);
+    assert.equal(g.rule.inferred, true);
+    // Removing a dropped row can move the rule to the next-lowest score.
+    assert.equal(impact(b, 0, 0), count === 1 ? -10 : null);
+  }
+  const g = { ...group(100, row(50)), earned: 0, possible: 0, rules: [text, text] };
+  assert.match(prepare({ ...book(g), percent: 90 }), /rules/);
+});
+test('a category with contradictory points and percentage pauses predictions', () => {
+  const g = { ...group(100, row(90)), earned: 90, possible: 100, percent: 89 };
+  assert.match(prepare({ ...book(g), percent: 90 }), /percentage/);
+});
+test('reconcile aggregates and reject conflicting totals', () => {
+  const b = book({ ...group(100, row(80)), earned: 90, possible: 110 });
+  b.percent = 81.81;
+  assert.equal(prepare(b), '');
+  assert.deepEqual(b.groups[0].offset, { earned: 10, possible: 10 });
+  assert.equal(prepare(b), '');
+  b.percent = 94;
+  assert.match(prepare(b), /grade/);
+  b.percent = null;
+  assert.match(prepare(b), /percentage/);
+});
+test('chronological history combines due dates and ignores blanks', () => {
+  const b = book(
+    group(
+      100,
+      { ...row(100), due: '2026-11-01' },
+      { ...row(80), due: '2026-10-01' },
+      { ...row(60), due: '2026-10-01' },
+      row(null)
+    )
+  );
+  assert.deepEqual(history(b), [
+    { date: '2026-10-01', value: 70 },
+    { date: '2026-11-01', value: 80 },
+  ]);
+});

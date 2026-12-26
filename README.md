@@ -1,0 +1,41 @@
+# Aeries Enhanced
+
+A Chrome extension for Fremont Unified's student gradebook. It runs directly on the dashboard, Gradebook Summary and Gradebook Details pages at `https://fremontusd.aeries.net/student/`. The on-page **Original** switch brings back the school's controls. Changes in **What if** stay in the tab.
+
+## Try it with sample grades
+
+Open `preview.html` in a browser. Click **What if** and enter **18** out of **20** for **Writing prompt 2**. The sample projection changes from 97.45% to 97.04%. Click **Reset all** to undo it. **All classes** opens the sample dashboard. The sidebar and Original view are illustrative. The preview works offline and resets on reload.
+
+## Load it in Chrome
+
+1. If you downloaded a ZIP, unpack it into a folder you will keep. If you already have this project open in VS Code, use the project folder directly.
+2. Visit `chrome://extensions`. Turn off Aeries Grades+ while using Aeries Enhanced. Both extensions change the same parts of the page.
+3. Turn on **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
+4. Reload the Fremont student dashboard or gradebook. You can switch between **Original** and **Enhanced** on the page. To pick up code edits, click **Reload** on the extension card and refresh the Aeries tab.
+
+No build step, account setup or package installation is needed to run the extension. If a managed device has disabled **Load unpacked**, the standalone sample preview still works.
+
+## Using the gradebook
+
+- Choose a term on the class list. Click a class name to open it, or choose its missing or new count to filter the assignments. The class title opens the Aeries course selector.
+- While scrolling through assignments, the pinned header shows the class, term, letter grade and percentage. In **What if**, it also shows the projected percentage as you type.
+- Open an assignment name to see its dates, description and teacher notes when present. This also clears its blue new-work dot. Column headings sort within categories. Open **Grade history** to see estimated percentages by due date. Hover or focus a point to see its assignments.
+- **Impact** shows the change in course percentage points with that assignment included versus removed. For a simulated change, it compares the scenario to the same scenario with just that edit reversed. A drop rule can move to another row.
+- **What if** edits earned and possible points, adds assignments and categories and adjusts weights. A blank restores the recorded value. A typed zero counts. Enter possible points for a new score to see its effect. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.
+- The three-dot menu has appearance, zero highlighting and local tracking. Open **Advanced settings** for test-file tools.
+
+## Confidence and privacy
+
+The dashboard can read the signed-in Aeries summary. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.
+
+Local tracking starts on the first readable class visit. Reopening the class compares its assignments and marks to the last observation. The dashboard reflects the most recent class check. Each browser profile has separate history. There is no sync across Chromebooks. Missing student or class details, duplicate assignment identifiers or an incomplete list can suspend comparisons.
+
+Chrome local extension storage holds preferences, hashed identifiers, the latest scores, changes and unread markers. Treat this as private data. On a shared profile, choose **Settings → Clear local grade data** to erase snapshots and disable tracking. Turning off tracking alone preserves existing records. Developer exports omit student and teacher identities, assignment names and comments. They still contain grades, dates, categories and rule text. Inspect any file before sharing.
+
+The extension checks a weighted or total-points calculation against the published grade before showing projections. Differences outside visible rows are labeled and held constant unless edited. Repeated drop rules are modeled only when one outcome matches both published point totals. Estimates can differ from the teacher's grade, especially with hidden settings or rounding. Unsupported layouts leave Aeries available. If a page looks incomplete, use **Original**, confirm the class and term, and refresh.
+
+## Tests for contributors
+
+Use Node.js 22 or newer for `node --test tests/grades.test.js`. The browser checks in `tests/browser.cjs` require Playwright and its Chromium browser. With those available, run `node tests/browser.cjs` from the project folder. They load the unpacked extension in a temporary profile and intercept portal requests with sample HTML. They do not verify signed-in Fremont pages.
+
+The project uses plain JavaScript and CSS. The page reader lives in `reader.js`, calculations in `grades.js`, storage in `tracking.js`, and rendering in `view.js` and `gradebook.css`. `content.js` handles page changes and `files.js` handles optional local test files.
