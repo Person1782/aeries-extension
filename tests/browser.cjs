@@ -223,7 +223,11 @@ function detail(changed = false) {
     assert.ok(requests.every(r => r.startsWith('GET ')));
     console.log('In-place switching, settings, restricted pages and unsupported gradebook fallback OK');
     await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
+    const columns = () => p.locator('.headings').first().evaluate(row =>
+      Array.from(row.children, cell => cell.getBoundingClientRect().x));
+    const initialColumns = await columns();
     await click('What if');
+    assert.deepEqual(await columns(), initialColumns);
     const scoreInput = p.getByLabel('Writing prompt 2 earned');
     const box = await scoreInput.boundingBox();
     await scoreInput.pressSequentially('18');
@@ -255,25 +259,26 @@ function detail(changed = false) {
     await scoreInput.fill('');
     assert.match(await text('.big.blue'), /97.45%/);
     assert.doesNotMatch(await text('.ae'), /Score calculator|Predict my grade|Keep my letter grade/i);
-    const pinned = p.locator('header .context');
+    const pinned = p.locator('.overview');
     const finalScore = p.getByLabel('Semester final earned');
     for (const width of [1366, 771, 390, 320]) {
       await p.setViewportSize({ width, height: 560 });
       await finalScore.scrollIntoViewIfNeeded();
-      await pinned.waitFor({ state: 'visible' });
       await finalScore.fill('76');
-      assert.equal(await text('.context .mark'), 'A');
-      assert.match(await text('.context'), /97\.45%/);
-      assert.match(await text('.context .blue'), /93\.16%/);
+      assert.equal(await text('.overview .mark'), 'A');
+      assert.match(await text('.overview'), /97\.45%/);
+      assert.ok((await p.locator('header').boundingBox()).y < 0);
       assert.equal(await text('.big.blue'), '93.16%');
       const box = await pinned.boundingBox();
-      assert.ok(box.y >= 0 && box.y < 100 && box.x + box.width <= width);
-      assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth && parseFloat(getComputedStyle(el).fontSize) >= 20));
+      assert.ok(Math.abs(box.y) < 1 && box.x + box.width <= width);
+      assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth));
+      assert.ok(await p.locator('.big.blue').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
       await finalScore.fill('');
     }
     await p.setViewportSize({ width: 1366, height: 768 });
     await p.evaluate(() => window.scrollTo(0, 0));
-    await pinned.waitFor({ state: 'hidden' });
+    assert.equal(await pinned.count(), 1);
+    assert.ok((await pinned.boundingBox()).y > 0);
     await click('Reset all');
     assert.equal(await text('.big.blue'), '97.45%');
     await click('+ Category');

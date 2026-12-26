@@ -2,10 +2,10 @@
 .ae {
   width: 100%;
   min-width: 0;
-  --ink: #1c2636;
-  --muted: #59687c;
+  --ink: #182230;
+  --muted: #5e6977;
   --blue: #185cb6;
-  --line: #e0e5eb;
+  --line: #e4e8ed;
   --glass: #fff;
   --solid: #fff;
   --field: #fff;
@@ -13,11 +13,11 @@
   --red: #b23539;
   --tint: #d8eaff;
   --surface: #f4f7fb;
-  --header-height: 60px;
+  --header-height: 86px;
   container: gradebook / inline-size;
   text-align: left;
   color: var(--ink);
-  font: 400 15px/1.4 system-ui, sans-serif;
+  font: 400 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
   color-scheme: light;
@@ -52,7 +52,7 @@
 .category-heading,
 .category-label,
 .editbar,
-.dates,
+.course-info,
 .big,
 .check,
 .search,
@@ -69,7 +69,10 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  container-type: scroll-state;
+}
+.ae header:has(~ .detail) {
+  position: static;
+  border-bottom: 0;
 }
 .ae header .actions {
   margin-left: auto;
@@ -81,43 +84,8 @@
   flex: 1;
   white-space: nowrap;
 }
-.context {
-  visibility: hidden;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  font-size: clamp(21px, 2.5cqw, 30px);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.022em;
-  text-align: right;
-  white-space: nowrap;
-}
-.pinned-class {
-  flex: 1;
-  font-size: clamp(16px, 1.8cqw, 21px);
-  text-align: left;
-}
-.pinned-class,
-.context small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ae .context small {
-  font-size: 13px;
-  line-height: 1.15;
-  letter-spacing: normal;
-}
-.context .mark {
-  font: inherit;
-  margin-right: 0.3em;
-}
-@container scroll-state(stuck: top) {
-  .context {
-    visibility: visible;
-  }
+.ae .detail {
+  padding-top: 0;
 }
 .ae .details {
   display: flex;
@@ -162,14 +130,22 @@
   font-size: 21px;
 }
 .ae h1 {
-  font-size: clamp(23px, 2.5cqw, 30px);
-  font-weight: 650;
+  font-size: clamp(19px, 2.35cqw, 29px);
+  font-weight: 620;
   position: relative;
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
-  gap: 10px;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
+  gap: 8px;
+  line-height: 1.2;
+}
+.ae h1 span,
+.who .details {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .ae h1 select {
   font-size: 14px;
@@ -200,7 +176,6 @@
 }
 .ae .muted,
 .details,
-.dates,
 .subtotal,
 .due,
 .done {
@@ -347,7 +322,7 @@
   gap: 2cqw;
 }
 .course + .course,
-.line,
+.line.headings + .line,
 .row-details,
 .history-list > div + div {
   border-top: 1px solid var(--line);
@@ -392,7 +367,6 @@
   font-size: 14px;
 }
 .ae .new-btn,
-.ae .sim,
 .flag,
 .weight {
   color: var(--blue);
@@ -411,9 +385,6 @@
   color: var(--muted);
   font-weight: 400;
 }
-.ae .weight input {
-  margin-right: 5px;
-}
 .course .mark {
   font-size: clamp(20px, 2.1cqw, 26px);
   font-weight: 600;
@@ -427,60 +398,48 @@
   color: var(--blue);
 }
 .overview {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: var(--header-height);
   justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  margin: 0 0 28px;
+  background: var(--solid);
+  border-bottom: 1px solid var(--line);
 }
 .who {
   min-width: 0;
 }
-.details,
-.dates {
-  font-size: 15px;
-  margin-top: 6px;
-}
-.dates {
-  gap: 12px;
+.ae .who .details {
+  display: block;
   font-size: 14px;
-  flex-wrap: wrap;
-}
-.dates b {
-  color: var(--ink);
-  font-weight: 550;
 }
 .numbers {
   display: flex;
-  align-items: start;
-  justify-content: flex-end;
-  gap: 2px 22px;
-  flex-wrap: wrap;
-  max-width: 54%;
+  gap: clamp(12px, 2.4cqw, 32px);
+  text-align: right;
+  white-space: nowrap;
+}
+.ae .numbers small {
+  font-size: 14px;
 }
 .big {
-  align-items: baseline;
-  gap: 0.3em;
-  font-size: clamp(26px, 2.8cqw, 36px);
+  gap: 0.28em;
+  font-size: clamp(23px, 2.55cqw, 32px);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
 }
 .big .mark {
   font: inherit;
 }
-.projection {
-  border-left: 1px solid var(--line);
-  padding-left: 20px;
-}
-.numbers small {
+.course-info {
+  justify-content: space-between;
+  margin: 12px 0 30px;
   font-size: 14px;
-  text-align: right;
 }
 .metrics {
-  width: 100%;
-  justify-content: flex-end;
   gap: 16px;
-  margin-top: 5px;
-  font-size: 13px;
+  justify-content: flex-end;
   flex-wrap: wrap;
 }
 .metrics svg {
@@ -520,8 +479,9 @@
   margin-left: 5px;
 }
 .category {
-  margin-top: 22px;
-  overflow: clip;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  --columns: minmax(0, 1fr) 10% 12% 166px 10% 10%;
 }
 .category-label {
   flex: 1;
@@ -529,13 +489,13 @@
   flex-wrap: wrap;
 }
 .category-heading {
-  padding: 13px 1cqw;
-  background: var(--surface);
+  padding: 14px 0 10px;
+  background: var(--solid);
   flex-wrap: wrap;
 }
 .ae .category-title,
 .category-heading strong {
-  font-size: clamp(16px, 1.55cqw, 19px);
+  font-size: clamp(16px, 1.45cqw, 18px);
   font-weight: 600;
 }
 .ae .category-title {
@@ -543,22 +503,9 @@
   justify-content: flex-start;
 }
 .category-heading .link {
-  font-size: 15px;
-}
-.category {
-  --columns: minmax(0, 1fr) 10% 13% 11% 10% 10%;
-}
-.editing .category {
-  --columns: minmax(0, 1fr) 9% 12% 175px 10% 10%;
+  font-size: 14px;
 }
 @container gradebook (min-width: 771px) {
-  .ae header:has(.context) {
-    height: var(--header-height);
-  }
-  .pinned-class {
-    padding-left: 16px;
-    border-left: 1px solid var(--line);
-  }
   .category-heading {
     position: sticky;
     top: var(--header-height);
@@ -571,9 +518,8 @@
   .category-label {
     grid-column: 1 / -4;
   }
-  .editing .subtotal {
+  .subtotal {
     text-align: center;
-    padding-right: 28px;
   }
 }
 .line {
@@ -582,8 +528,8 @@
   align-items: center;
   gap: 8px;
   font-size: clamp(14px, 1.27cqw, 16px);
-  min-height: 45px;
-  padding: 10px 1cqw;
+  min-height: 46px;
+  padding: 7px 0;
 }
 .line .score {
   font: inherit;
@@ -596,7 +542,7 @@
   white-space: nowrap;
 }
 .edited {
-  background: #3c91ff14;
+  background: #3c91ff0c;
 }
 .ae .headings {
   min-height: 36px;
@@ -608,13 +554,9 @@
 .headings button {
   justify-content: flex-start;
 }
-.line .points,
-.line .percent,
-.headings .score {
+.line .percent {
   justify-content: flex-end;
   text-align: right;
-}
-.line .percent {
   font-weight: 550;
 }
 .ae .headings .name,
@@ -627,6 +569,7 @@
 }
 .ae .rowname {
   display: inline;
+  font-weight: 450;
   text-align: left;
   line-height: 1.35;
 }
@@ -642,7 +585,6 @@
 .dot + .rowname {
   font-weight: 600;
 }
-.ae .sim,
 .ae .flag {
   display: inline-block;
   font-size: 12px;
@@ -657,36 +599,57 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.score-box {
-  display: grid;
-  grid-template-columns: minmax(0, 124px) 22px;
-  gap: 6px;
+.line .points,
+.headings .score {
+  text-align: center;
   justify-content: center;
+}
+.score-box {
+  position: relative;
+  padding: 0 30px;
 }
 .score-box > span {
   display: flex;
   align-items: center;
-  background: var(--field);
   color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border-bottom: 1px solid var(--line);
 }
-.editing .headings .score {
-  justify-content: center;
-  padding-right: 28px;
+.score-box > button {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.score-box > span:hover,
+.score-box:focus-within > span {
+  border-color: var(--blue);
 }
 .ae input.number {
   width: 56px;
-  min-height: 32px;
+  min-height: 30px;
   text-align: center;
-  border-radius: 7px;
-  padding: 5px 2px;
-  font-weight: 600;
+  border-radius: 4px;
+  padding: 4px 2px;
+  font-weight: 500;
 }
 .ae .score-box input {
   flex: 1;
   border: 0;
+  font: inherit;
   color: var(--ink);
+  background: transparent;
+}
+.ae .edited .score-box input {
+  color: var(--blue);
+  font-weight: 600;
+}
+.ae .weight input {
+  width: 44px;
+  text-align: right;
+  margin-right: 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
 }
 .ae input[aria-invalid='true'] {
@@ -701,7 +664,7 @@
   width: min(100%, 220px);
 }
 .ae .add {
-  padding: 14px calc(1cqw + 27px);
+  padding: 14px 27px;
 }
 .ae .summary {
   padding-block: 0;
@@ -805,14 +768,8 @@
   }
 }
 @container gradebook (max-width: 990px) {
-  .context + .actions .demo {
-    display: none;
-  }
   .category {
-    --columns: minmax(0, 1fr) 12% 115px 10% 11%;
-  }
-  .editing .category {
-    --columns: minmax(0, 1fr) 11% 160px 10% 11%;
+    --columns: minmax(0, 1fr) 12% 154px 11% 12%;
   }
   .ae .line .done {
     display: none;
@@ -840,13 +797,14 @@
   .demo {
     display: none;
   }
-  .context {
-    position: absolute;
-    inset: 100% 0 auto;
-    padding: 7px 16px;
-    background: var(--solid);
-    border-bottom: 1px solid var(--line);
-    gap: 10px;
+  .course-info {
+    align-items: start;
+    flex-wrap: wrap;
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  .course-info .metrics {
+    justify-content: flex-start;
   }
   .counts {
     flex-direction: column;
@@ -854,23 +812,7 @@
     font-size: 13px;
   }
   .line {
-    grid-template-columns: minmax(0, 1fr) 80px 65px;
-  }
-  .editing .line {
-    grid-template-columns: minmax(0, 1fr) 155px 65px;
-  }
-  .numbers,
-  .metrics {
-    justify-content: flex-start;
-    max-width: 100%;
-    gap: 6px 14px;
-  }
-  .numbers small {
-    text-align: left;
-  }
-  .overview {
-    gap: 18px;
-    margin-bottom: 20px;
+    grid-template-columns: minmax(0, 1fr) 152px 65px;
   }
   .ae .assignments {
     display: grid;
@@ -900,9 +842,6 @@
   .subtotal {
     margin-left: auto;
   }
-  .projection {
-    padding-left: 12px;
-  }
   .ae .switch button {
     padding: 6px 10px;
     font-size: 13px;
@@ -923,20 +862,50 @@
   }
 }
 @container gradebook (max-width: 520px) {
-  .context {
-    font-size: 20px;
-    padding-inline: 10px;
+  .overview {
+    min-height: 68px;
     gap: 8px;
   }
-  .context .projection {
-    padding-left: 8px;
+  .numbers {
+    gap: 10px;
   }
-  .line,
-  .editing .line {
-    grid-template-columns: minmax(0, 1fr) 78px;
+  .big {
+    font-size: clamp(20px, 5.5cqw, 24px);
   }
-  .editing .line {
-    grid-template-columns: minmax(0, 1fr) 128px;
+  .ae .numbers small,
+  .ae .who .details {
+    font-size: 12px;
+  }
+  .overview.editing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 12px;
+    gap: 10px;
+  }
+  .overview.editing .who {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .overview.editing .details {
+    flex-shrink: 0;
+    max-width: 45%;
+  }
+  .overview.editing .numbers {
+    justify-content: space-between;
+  }
+  .overview.editing .numbers > :first-child {
+    text-align: left;
+  }
+  .ae h1 {
+    gap: 4px;
+  }
+  .line {
+    grid-template-columns: minmax(0, 1fr) 124px;
+  }
+  .score-box {
+    padding: 0 20px;
   }
   .ae .line .percent {
     display: none;
@@ -1002,7 +971,7 @@
   }
 }
 @container gradebook (max-width: 350px) {
-  .ae header:has(.context) {
+  .ae header:has(.link) {
     padding-inline: 10px;
   }
   .ae header .link svg {

@@ -18,7 +18,7 @@ No build step, account setup or package installation is needed to run the extens
 ## Using the gradebook
 
 - Choose a term on the class list. Click a class name to open it, or choose its missing or new count to filter the assignments. The class title opens the Aeries course selector.
-- While scrolling through assignments, the pinned header shows the class, term, letter grade and percentage. In **What if**, it also shows the projected percentage as you type.
+- The class picker, term and grade stay visible as you scroll. **What if** shows the projected percentage beside the actual grade. Scroll to the top for settings and the **Original** switch.
 - Open an assignment name to see its dates, description and teacher notes when present. This also clears its blue new-work dot. Column headings sort within categories. Open **Grade history** to see estimated percentages by due date. Hover or focus a point to see its assignments.
 - **Impact** shows the change in course percentage points with that assignment included versus removed. For a simulated change, it compares the scenario to the same scenario with just that edit reversed. A drop rule can move to another row.
 - **What if** edits earned and possible points, adds assignments and categories and adjusts weights. A blank restores the recorded value. A typed zero counts. Enter possible points for a new score to see its effect. The change under the projection compares all edits with your starting grade. Choose **Done** to discard the scenario. Switching classes, reloading or refreshing tracking settings also discards temporary edits.

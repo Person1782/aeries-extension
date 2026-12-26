@@ -44,9 +44,6 @@ const GradeView = (() => {
     const { prefs, book, track } = env;
     const issue = book ? GradeMath.prepare(book) : '';
     const original = book && calculate(book);
-    // Keep the sticky header mounted so its scroll state survives each keystroke.
-    root.innerHTML = '<header></header><div></div>';
-    const [header, content] = root.children;
     let draft,
       search = '',
       filter = env.filter || 'all';
@@ -102,19 +99,14 @@ const GradeView = (() => {
         .join('');
       return `<select id="term" aria-label="Term">${options}</select><span class="muted">${e(env.year)}</span>`;
     }
-    function top(calc, warning) {
+    function top() {
       let left = '<h2>Gradebook</h2>';
       if (book) left = button('back', icon('back') + 'All classes', 'link');
       if (env.dashboard) left = prefs.original ? '' : termPicker();
-      const context = book && !prefs.original ? `<div class="context">
-        <div class="pinned-class">${e(book.name)}<small>${e([book.term, periodName(book.period)].filter(Boolean).join(' · '))}</small></div>
-        <div>${draft ? '<small>Actual</small>' : ''}${badge(book.mark)}${pct(book.percent)}</div>
-        ${draft ? `<div class="projection blue"><small>Projected</small>${warning ? '—' : pct(calc.percent)}</div>` : ''}
-      </div>` : '';
-      return `${left}${context}<div class="actions">${env.demo ? '<span class="demo">Sample data</span>' : ''}
+      return `<header>${left}<div class="actions">${env.demo ? '<span class="demo">Sample data</span>' : ''}
         ${button('settings', icon('more'), '', 'Settings')}
         <span class="switch">${button('original', 'Original', prefs.original ? 'on' : '')}${button('enhanced', 'Enhanced', prefs.original ? '' : 'on')}</span>
-        </div>`;
+        </div></header>`;
     }
     function summary() {
       const allBlank = env.classes
@@ -159,21 +151,27 @@ const GradeView = (() => {
         ? button('changes', delta(b.percent - track.last) + ' since last visit', 'muted')
         : track.changes.length ? button('changes', 'Score updates', 'link') : '';
       const difference = !warning && calc.percent != null ? round(calc.percent - original.percent) : 0;
-      return `<div class="overview"><div class="who"><h1>${e(b.name)}${picker}</h1>
-        <div class="details">${/^[\w.+-]+@[\w.-]+$/.test(b.email || '') ? `<a href="mailto:${e(b.email)}" title="${e(b.email)}">${e(b.teacher || b.email)}</a>` : e(b.teacher)}<span>${e(periodName(b.period))}</span><span>${b.weighted ? 'Weighted' : 'Total points'}</span></div>
-        <div class="dates"><b>${e(b.term || 'Term not shown')}</b> ${e(dates)}</div></div>
-        <div class="numbers"><div><small>${draft ? 'Actual' : 'Overall grade'}</small>
-          <div class="big">${badge(b.mark)}${pct(b.percent)}</div></div>
-          ${draft ? `<div class="projection"><small>Projected</small><div class="big blue" role="status">${warning ? '—' : pct(calc.percent)}</div></div>` : ''}
-          <div class="metrics">${draft ? (difference ? `<span>${delta(difference)} overall</span>` : '') : changeInfo}
+      return `<div class="overview${draft ? ' editing' : ''}">
+        <div class="who">
+          <h1 title="${e(b.name)}"><span>${e(b.name)}</span>${picker}</h1>
+          <div class="details">${e([b.term || 'Term not shown', periodName(b.period)].filter(Boolean).join(' · '))}</div>
+        </div>
+        <div class="numbers">
+          <div><div class="big">${badge(b.mark)}${pct(b.percent)}</div><small>${draft ? 'Actual' : 'Overall grade'}</small></div>
+          ${draft ? `<div><div class="big blue" role="status">${warning ? '—' : pct(calc.percent)}</div><small>Projected</small></div>` : ''}
+        </div>
+      </div>
+      <div class="course-info">
+        <div class="details">${/^[\w.+-]+@[\w.-]+$/.test(b.email || '') ? `<a href="mailto:${e(b.email)}" title="${e(b.email)}">${e(b.teacher || b.email)}</a>` : e(b.teacher)}<span>${b.weighted ? 'Weighted' : 'Total points'}</span><span>${e(dates)}</span></div>
+        <div class="metrics">${draft ? (difference ? `<span>${delta(difference)} overall</span>` : '') : changeInfo}
           ${button('history', icon('chart') + 'History', 'link', 'Grade history')}</div>
-        </div></div>`;
+      </div>`;
     }
     function controls(warning) {
       const count = track.unread.length;
       return `<div class="toolbar assignments"><h2>Assignments</h2>
         ${count ? button('new', count + ' new', 'new-btn ' + (filter === 'new' ? 'active' : '')) : ''}<i></i>
-        <label class="search">${icon('search')}<input id="search" aria-label="Search assignments" placeholder="Search assignments" value="${e(search)}"></label>
+        <label class="search">${icon('search')}<input id="search" aria-label="Search assignments" placeholder="Search" value="${e(search)}"></label>
         <select id="filter" aria-label="Filter assignments">${[
           ['all', 'All work'],
           ['new', 'New'],
@@ -229,7 +227,7 @@ const GradeView = (() => {
       ].filter(Boolean);
       return `<div class="line ${edited ? 'edited' : ''}">
         <div class="titlecell">${isNew(r) ? '<span class="dot" title="New assignment" tabindex="0" role="img" aria-label="New assignment"></span>' : ''}
-        ${title}${status ? `<small class="flag">${status}</small>` : ''}${edited ? '<small class="sim">Simulated</small>' : ''}</div>
+        ${title}${status ? `<small class="flag">${status}</small>` : ''}</div>
         <span class="due">${date(r.due)}</span><span class="done">${date(r.done)}</span>
         <div class="points">${score}${r.factor && r.factor !== 1 ? `<small>×${num(r.factor)}</small>` : ''}</div>
         <b class="percent">${r.score === null ? '—' : r.max === 0 ? 'Extra' : pct(percent(r.score, r.max))}</b>
@@ -270,11 +268,11 @@ const GradeView = (() => {
         ['percent', 'Percent'],
       ];
       const show = draft && !warning ? result : g;
-      return `<section class="glass category">
+      return `<section class="category">
         <div class="category-heading"><div class="category-label">
         ${button('collapse:' + gi, icon(isOpen ? 'down' : 'right') + (g.added ? '' : e(g.name)), 'category-title', isOpen ? 'Collapse ' + g.name : 'Expand ' + g.name)}
         ${g.added ? `<input class="name" id="groupname:${gi}" placeholder="Category name" value="${e(g.name)}" aria-label="Category name">${button('delgroup:' + gi, icon('close'), 'link', 'Remove category')}` : ''}
-        ${book.weighted ? `<span class="weight">${draft ? numberField('weight:' + gi, g.weight, g.name + ' weight') : num(g.weight)}% weight</span>` : ''}
+        ${book.weighted ? `<span class="weight">${draft ? numberField('weight:' + gi, g.weight, g.name + ' weight') : num(g.weight)}% of grade</span>` : ''}
         ${draft && !g.added && g.weight !== book.groups[gi].weight ? button('reweight:' + gi, icon('undo'), 'link', 'Reset weight') : ''}
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
@@ -366,13 +364,12 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.6</small>`;
+          </details><small>Aeries Enhanced 0.1.7</small>`;
       }
       return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
 
     function render() {
-      const previous = root.querySelector('.big.blue')?.textContent;
       const warning = book && validation();
       let body = '';
       const calc = draft ? calculate(draft) : original;
@@ -381,7 +378,7 @@ const GradeView = (() => {
           const groups = current()
             .groups.map((g, i) => category(g, i, calc, warning))
             .join('');
-          body = `<main class="${draft ? 'editing' : ''}">${overview(calc, warning)}${controls(warning)}
+          body = `<main class="detail">${overview(calc, warning)}${controls(warning)}
             ${issue ? `<div class="notice">${e(issue)} Predictions paused. ${button('original', 'View original', 'link')}</div>` : ''}
             ${groups || `<div class="glass info">No matching assignments. ${button('clearfilters', 'Show all', 'link')}</div>`}</main>`;
         } else body = summary();
@@ -390,14 +387,10 @@ const GradeView = (() => {
         prefs.theme === 'dark' ||
         (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
       root.className = dark ? 'ae dark' : 'ae';
-      header.innerHTML = top(calc, warning);
-      content.innerHTML =
+      root.innerHTML = top() +
         (message ? `<div class="notice">${e(message)} ${button('dismiss', 'Dismiss', 'link')}</div>` : '') +
         body +
         (modal ? panel() : '');
-      const projected = root.querySelector('.big.blue');
-      if (previous && projected && previous !== projected.textContent && matchMedia('(prefers-reduced-motion: no-preference)').matches)
-        projected.animate([{ backgroundColor: 'var(--tint)' }, { backgroundColor: 'transparent' }], 300);
       for (const choice of root.querySelectorAll('.switch button')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
       }
