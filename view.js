@@ -94,7 +94,7 @@ const GradeView = (() => {
         if (error) return error + '.';
       }
       if (draft.groups.some(g => g.rows.some(r => r.score !== null && r.max === null)))
-        return 'Enter possible points for the highlighted score.';
+        return 'Enter the maximum score for the highlighted assignment.';
       if (draft.weighted) {
         const sum = b => round(b.groups.reduce((n, g) => n + g.weight, 0));
         if (sum(draft) !== 100 && sum(draft) !== sum(book))
@@ -174,7 +174,7 @@ const GradeView = (() => {
         </div>
       </div>
       <div class="course-info">
-        <div class="details">${/^[\w.+-]+@[\w.-]+$/.test(b.email || '') ? `<a href="mailto:${e(b.email)}" title="${e(b.email)}">${e(b.teacher || b.email)}</a>` : e(b.teacher)}<span>${b.weighted ? 'Weighted' : 'Total points'}</span><span>${e(dates)}</span></div>
+        <div class="details">${/^[\w.+-]+@[\w.-]+$/.test(b.email || '') ? `<a href="mailto:${e(b.email)}" title="${e(b.email)}">${e(b.teacher || b.email)}</a>` : e(b.teacher)}<span>${b.weighted ? 'Weighted' : 'By total score'}</span><span>${e(dates)}</span></div>
         <div class="metrics">${draft ? (difference ? `<span>${delta(difference)} overall</span>` : '') : changeInfo}
           ${button('history', icon('chart') + 'History', 'link', 'Grade history')}</div>
       </div>`;
@@ -224,7 +224,7 @@ const GradeView = (() => {
         : button('expand:' + key, e(r.name), 'rowname');
       const needsMax = r.score !== null && r.max === null;
       const error = numberError('score:' + key, fields.get('score:' + key)) ||
-        numberError('max:' + key, fields.get('max:' + key)) || (needsMax ? 'Enter possible points' : '');
+        numberError('max:' + key, fields.get('max:' + key)) || (needsMax ? 'Enter the maximum score' : '');
       const score = draft
         ? `<div class="score-box"><span>${numberField('score:' + key, r.score, r.name + ' earned')} / ${numberField('max:' + key, r.max, r.name + ' possible', needsMax)}</span>
           ${!edited && !error ? '' : base
@@ -298,8 +298,8 @@ const GradeView = (() => {
           !isOpen
             ? ''
             : `
-        ${g.offset ? `<div class="info">Points outside visible rows ${draft ? numberField('offsetEarned:' + gi, g.offset.earned, 'Other earned') + ' / ' + numberField('offsetMax:' + gi, g.offset.possible, 'Other possible') + button('restore:' + gi, 'Reset', 'link') : editable('offsetEarned:' + gi, num(g.offset.earned) + '/', 'Other earned') + editable('offsetMax:' + gi, num(g.offset.possible), 'Other possible')}. Estimates include this difference.</div>` : ''}
-        <div class="line headings">${columns.map(([k, v]) => button('sort:' + k + ':' + gi, v + (sort === k ? (direction === 1 ? ' ↑' : ' ↓') : ''), k)).join('')}<span class="impact" title="Change in course percentage points">Impact</span></div>
+        ${g.offset ? `<div class="info">Scores outside visible rows ${draft ? numberField('offsetEarned:' + gi, g.offset.earned, 'Other earned') + ' / ' + numberField('offsetMax:' + gi, g.offset.possible, 'Other possible') + button('restore:' + gi, 'Reset', 'link') : editable('offsetEarned:' + gi, num(g.offset.earned) + '/', 'Other earned') + editable('offsetMax:' + gi, num(g.offset.possible), 'Other possible')}. Estimates include this difference.</div>` : ''}
+        <div class="line headings">${columns.map(([k, v]) => button('sort:' + k + ':' + gi, v + (sort === k ? (direction === 1 ? ' ↑' : ' ↓') : ''), k)).join('')}<span class="impact" title="Change in course grade (%)">Impact</span></div>
         ${list.map(({ row, i }) => assignment(row, gi, i, calc, warning)).join('') || '<p class="info">No assignments yet.</p>'}
         ${button('add:' + gi, '+ Assignment', 'add link')}`
         }

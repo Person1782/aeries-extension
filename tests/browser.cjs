@@ -144,7 +144,7 @@ function detail(changed = false) {
     assert.deepEqual(await p.locator('.chart text').allTextContents(), ['89%', '90%', '91%', 'Dec 15']);
     await click('Close');
     assert.match(await text('.line:not(.headings)'), /Dec 15[\s\S]*Dec 14[\s\S]*90\/100/);
-    assert.equal(await p.getByText(/Points outside visible/).count(), 0);
+    assert.equal(await p.getByText(/Scores outside visible/).count(), 0);
     assert.equal(await p.locator('.dot').count(), 0);
     assert.equal(await p.locator('.titlecell img').count(), 0);
     assert.equal(await p.locator('.notice').count(), 0);
@@ -325,6 +325,7 @@ function detail(changed = false) {
     assert.equal(await scoreInput.getAttribute('aria-invalid'), 'false');
     assert.equal(await text('.line.edited .percent'), '-25%');
     assert.equal(await text('.line.edited .impact'), '-5.54%');
+    assert.equal(await p.locator('.headings .impact').first().getAttribute('title'), 'Change in course grade (%)');
     assert.match(await text('.big.blue'), /A-\s*91\.9%/);
     await scoreInput.fill('−2.5');
     await possible.fill('0');
@@ -394,7 +395,7 @@ function detail(changed = false) {
     await p.getByLabel('Assignment name').fill('Draft');
     await p.getByLabel('Draft earned').fill('17');
     assert.equal(await text('.big.blue'), '—');
-    assert.match(await text('.points .loss'), /possible points/);
+    assert.match(await text('.points .loss'), /maximum score/);
     await p.getByLabel('Draft possible').fill('20');
     assert.equal(await p.locator('.points .loss').count(), 0);
     assert.match(await p.locator('.category-heading').last().innerText(), /85%/);

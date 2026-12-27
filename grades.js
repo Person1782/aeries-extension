@@ -123,10 +123,10 @@ const GradeMath = (() => {
         Number.isFinite(g.percent) &&
         Math.abs(g.percent - percent(g.earned, g.possible)) > 0.011
       ) {
-        return 'The points do not reproduce the percentage for ' + g.name + '.';
+        return 'The totals do not match the percentage for ' + g.name + '.';
       }
       if (g.rows.some(r => r.score !== null && r.max === null))
-        return 'Missing possible points in ' + g.name + '.';
+        return 'Missing maximum score in ' + g.name + '.';
       const visible = total({ ...g, offset: null });
       const earned = round(g.earned - visible.earned),
         possible = round(g.possible - visible.possible);
