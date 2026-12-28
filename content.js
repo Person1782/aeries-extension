@@ -160,6 +160,7 @@
       root.id = 'aeries-enhanced';
       const environment = {
         prefs,
+        navigation: who && PageSearch,
         colors,
         drops,
         book,

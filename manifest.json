@@ -4,6 +4,7 @@
   "version": "0.1.18",
   "description": "A lighter gradebook for Fremont Unified with temporary score edits, grade history and new assignment indicators.",
   "permissions": ["storage"],
+  "background": { "service_worker": "search-worker.js" },
   "content_scripts": [
     {
       "matches": [
@@ -11,7 +12,7 @@
         "https://fremontusd.aeries.net/student/GradebookSummary.aspx*",
         "https://fremontusd.aeries.net/student/GradebookDetails.aspx*"
       ],
-      "js": ["grades.js", "reader.js", "tracking.js", "files.js", "colors.js", "view.js", "content.js"],
+      "js": ["grades.js", "reader.js", "tracking.js", "files.js", "colors.js", "navigation.js", "page-search.js", "view.js", "content.js"],
       "run_at": "document_end"
     }
   ],

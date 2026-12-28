@@ -119,7 +119,15 @@ const GradeView = (() => {
       let left = '<h2>Gradebook</h2>';
       if (book) left = button('back', icon('back') + 'All classes', 'link');
       if (env.dashboard) left = prefs.original ? '' : termPicker();
-      return `<header>${left}<div class="actions">${env.demo ? '<span class="demo">Sample data</span>' : ''}
+      const search = !prefs.original && env.navigation ? `<div class="search page-search">
+        ${icon('search')}<input type="search" role="combobox" aria-label="Search pages" placeholder="Search pages"
+          autocomplete="off" spellcheck="false" maxlength="80" aria-autocomplete="list" aria-expanded="false" aria-controls="page-list">
+        <div class="page-results" hidden>
+          <div id="page-list" role="listbox" aria-label="Matching pages"></div>
+          <span role="status"></span>
+        </div>
+      </div>` : '';
+      return `<header>${left}${search}<div class="actions">${env.demo ? '<span class="demo">Sample data</span>' : ''}
         ${button('settings', icon('more'), '', 'Settings')}
         <span class="switch">${button('original', 'Original', prefs.original ? 'on' : '')}${button('enhanced', 'Enhanced', prefs.original ? '' : 'on')}</span>
         </div></header>`;
@@ -460,6 +468,8 @@ const GradeView = (() => {
         (message ? `<div class="notice">${e(message)} ${button('dismiss', 'Dismiss', 'link')}</div>` : '') +
         body +
         (modal ? panel() : '');
+      const searchBox = root.querySelector('.page-search');
+      if (searchBox) env.navigation.bind(searchBox);
       colors.paint();
       if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {

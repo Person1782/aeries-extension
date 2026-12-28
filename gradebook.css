@@ -1164,3 +1164,44 @@
 @media (max-width: 480px) {
   .swatches { grid-template-columns: repeat(5, 1fr); gap: 12px 6px; }
 }
+
+/* Navigation stays separate from the assignment filter. */
+.ae .page-search {
+  position: relative;
+  z-index: 4;
+  min-width: 0;
+  margin-left: auto;
+}
+.ae .page-search + .actions { margin-left: 0; }
+.page-results {
+  position: absolute;
+  inset: calc(100% + 6px) -1px auto auto;
+  width: max(100%, min(320px, 45cqw));
+  max-height: min(45vh, 360px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--solid);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px #1022401c;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.page-search [role="option"] {
+  display: block;
+  border-radius: 5px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.page-search [role="status"] { display: block; padding: 8px 10px; color: var(--muted); }
+.page-search small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+.page-search [role="option"]:hover { background: var(--surface); }
+.page-search [aria-selected="true"] { background: var(--tint); color: var(--blue); }
+.page-search [role="listbox"]:not(:empty) + span { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
+@container gradebook (max-width: 770px) {
+  .ae .page-search { order: 1; flex-basis: 100%; max-width: none; }
+  .ae .page-search + .actions { margin-left: auto; }
+  .page-results { width: calc(100% + 2px); }
+}

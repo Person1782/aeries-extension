@@ -205,5 +205,29 @@ const AeriesReader = (() => {
     const el = doc.querySelector('[id$="_lblSchoolYear"], .SchoolYear, .schoolYear');
     return text(el).match(/\b20\d\d\s*[-–]\s*(?:20)?\d\d\b/)?.[0] || '';
   }
-  return { summary, detail, course, matchOption, find, schoolYear };
+
+  const menu = 'nav, aside, .nav, #nav, [id*="sidenav" i], [class*="sidenav" i], [role="navigation"], [role="menu"], [role="tree"], ' +
+    '[id*="sidebar" i], [class*="sidebar" i], [id*="navigation" i], [class*="navigation" i], ' +
+    '[id*="sidemenu" i], [class*="sidemenu" i], [id*="mainmenu" i], [class*="mainmenu" i]';
+  const unavailable = '[hidden], [inert], [disabled], .disabled, [aria-hidden="true"], [aria-disabled="true"]';
+
+  function navigation(doc) {
+    const links = [];
+    for (const link of doc.querySelectorAll(`:is(${menu}) a[href]`)) {
+      if (link.closest('#AeriesFullPageContent, .classesSection') ||
+          link.hasAttribute('download') ||
+          link.closest(unavailable) || !link.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const title = clean(link.innerText || link.getAttribute('aria-label'));
+      if (!title) continue;
+      // Some Aeries sidebar headings open their submenu via the original click handler.
+      const section = /^javascript:void\(0\);?$/i.test(link.getAttribute('href')) &&
+        /^(student info|attendance|grades|classes|medical|test scores)$/i.test(title);
+      if (!section && (link.origin !== location.origin || !/^\/student\/[\w-]+\.aspx$/i.test(link.pathname) ||
+          /\/(?:log(?:in|out)|signout)/i.test(link.pathname))) continue;
+      links.push({ title, url: section ? null : link.href, link });
+    }
+    return links;
+  }
+
+  return { navigation, summary, detail, course, matchOption, find, schoolYear };
 })();

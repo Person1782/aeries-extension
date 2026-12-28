@@ -15,6 +15,14 @@ Open `preview.html` in a browser. Click the dash in the **Writing prompt 2** sco
 
 No build step, account setup or package installation is needed to run the extension. If a managed device has disabled **Load unpacked**, the standalone sample preview still works.
 
+## Search pages
+
+In **Enhanced**, type a page name in **Search pages** beside the settings menu. Try `servce hours`, `volunteer hours`, `community service` or `volunter hours` if your school shows Service Hours. Some schools call it [Service Learning](https://support.aeries.com/support/solutions/articles/14000081777). Arrow keys select a result, Enter opens the selection or first match, and Escape closes the list. You can also click a result. Aeries’ own search still handles student and class lookups. **Search assignments** still filters work inside one class.
+
+The search uses the current visible portal menu. If a school hides links inside a section, expand it first. Hidden, disabled, unsupported and missing links are skipped. Selecting a supported section heading opens its existing submenu. A menu or student change invalidates old results. **Original** and the offline preview have no added search field.
+
+Search runs locally with a [bundled model](model/README.md) and no extra permissions or setup. The extension never crawls pages or saves queries. Spelling matches appear immediately, including when the model is unavailable. Meaning-based matches can follow after a short pause. Use page terms only. The worker receives the typed search words and recognized page names. It does not receive page URLs, student profiles, grade data or assignment records.
+
 ## Using the gradebook
 
 - Choose a term on the class list. Click a class name to open it, or choose its missing or new count to filter the assignments. The class title opens the Aeries course selector.

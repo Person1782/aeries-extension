@@ -189,6 +189,12 @@ function detail(changed = false) {
     assert.match(await text('.big.blue'), /90%/);
     const score = p.locator('input[id^="score:"]').first();
     await score.fill('77');
+    const pages = p.getByRole('combobox', { name: 'Search pages' });
+    await pages.fill('gradebook');
+    await pages.press('ArrowDown');
+    await pages.press('Escape');
+    assert.equal(await p.getByLabel('Search assignments').inputValue(), '');
+    assert.equal(await score.inputValue(), '77');
     await choose(p, 'Change class color');
     await p.locator('#customColor').fill('#285381');
     await click('Close');
