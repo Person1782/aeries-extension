@@ -282,20 +282,37 @@ function detail(changed = false) {
       contentType: 'text/html',
       body: detail().replaceAll('<td>90</td><td>100</td><td>90%</td>', '<td>190</td><td>200</td><td>95%</td>')
         .replace('<table>', `<div id="ctl00_MainContent_subGBS_gbkRules">Rule 1 - ${rule}<br>Rule 2 - ${rule}</div>${cards}<table>`),
-    }), { times: 1 });
+    }), { times: 2 });
     await p.goto(base + 'GradebookDetails.aspx?rules=2');
     await click('2 rules');
     assert.match(await text('.ae'), /Rule 1 - Drop[\s\S]*Rule 2 - Drop/);
-    assert.match(await text('.info'), /190\/200.*2 drops.*100\/100/);
+    assert.match(await text('.drop-choice'), /1 drop · 190\/200[\s\S]*2 drops · 100\/100/);
     assert.equal(await p.locator('.flag').count(), 2);
     await click('Edit');
     assert.match(await text('.big'), /95%/);
     assert.match(await text('.big.blue'), /100%/);
     await p.getByLabel('Paper 70 earned').fill('105');
     assert.match(await text('.big.blue'), /105%/);
+    await click('Aeries');
+    assert.equal(await text('.subtotal'), '205/200');
+    assert.match(await text('.big.blue'), /102.5%/);
+    assert.equal(await p.locator('.flag').count(), 1);
+    assert.equal(await p.getByLabel('Paper 70 earned').inputValue(), '105');
+    assert.equal(await p.getByLabel('Paper 70 impact').innerText(), '+7.5%');
+    await click('Written rules');
+    assert.match(await text('.big.blue'), /105%/);
+    assert.equal(await p.locator('.flag').count(), 2);
+    await click('Aeries');
+    await click('Reset all');
+    assert.match(await text('.big.blue'), /95%/);
     assert.match(await text('.big'), /95%/);
     await click('Done');
     assert.equal(await text('.subtotal'), '190/200');
+    await p.reload();
+    await p.getByRole('button', { name: 'Aeries', pressed: true }).waitFor();
+    assert.equal(await p.locator('.flag').count(), 1);
+    await click('Written rules');
+    assert.equal(await p.locator('.flag').count(), 2);
     console.log('Numbered drops, projected grade and published grade OK');
     unsupported = true;
     await goto('GradebookDetails');

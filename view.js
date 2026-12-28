@@ -54,7 +54,10 @@ const GradeView = (() => {
     const { prefs, book, track } = env;
     const colors = GradeColors.bind(root, env, saveSettings);
     const issue = book ? GradeMath.prepare(book) : '';
-    const original = book && calculate(book);
+    if (!issue) book?.groups.forEach((g, i) => {
+      if (g.rule?.aeriesCount != null && env.drops?.[i]?.useAeries) g.rule.count = g.rule.aeriesCount;
+    });
+    let original = book && calculate(book);
     const baseline = book?.groups.some(g => g.rule?.differs) ? book.percent : original?.percent;
     let draft,
       search = '',
@@ -253,6 +256,20 @@ const GradeView = (() => {
         ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${effect}</b>` : ''}</div>` : ''}`;
     }
 
+    function dropChoice(g, gi) {
+      const { count, aeriesCount, written } = g.rule;
+      const totals = base => `${num(base.earned)}/${num(base.possible)}`;
+      if (aeriesCount == null)
+        return `<div class="info">Aeries shows ${totals(g)}. No unique drop count matches. Written rules start at ${totals(written)}.</div>`;
+      const choice = (mode, label, n, base) => button(`drops:${gi}:${mode}`,
+        `${label}<small>${n} ${n === 1 ? 'drop' : 'drops'} · ${totals(base)}</small>`, count === n ? 'on' : '', label);
+      return `<div class="drop-choice"><span>Projection starts from</span>
+        <div class="switch" role="group" aria-label="${e(g.name)} drop calculation">
+          ${choice('aeries', 'Aeries', aeriesCount, g)}
+          ${choice('rules', 'Written rules', written.count, written)}
+        </div></div>`;
+    }
+
     function category(g, gi, calc, warning, editing) {
       const result = calc.groups[gi],
         isOpen = !folded.has(gi);
@@ -295,7 +312,7 @@ const GradeView = (() => {
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
         <strong>${pct(show.percent)}</strong></div>
-        ${g.rule?.differs && !issue ? `<div class="info">Aeries shows ${num(g.earned)}/${num(g.possible)}. With ${g.rule.count} drops, the projection starts at ${num(original.groups[gi].earned)}/${num(original.groups[gi].possible)}.</div>` : ''}
+        ${g.rule?.differs && !issue ? dropChoice(g, gi) : ''}
         ${rules.has(gi) ? `<div class="info">${g.rules.map(e).join('<br>')}</div>` : ''}
         ${
           !isOpen
@@ -388,7 +405,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.15</small>`;
+          </details><small>Aeries Enhanced 0.1.16</small>`;
       }
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -602,6 +619,18 @@ const GradeView = (() => {
           fields.delete('offsetEarned:' + gi);
           fields.delete('offsetMax:' + gi);
           break;
+        case 'drops': {
+          const useAeries = b === 'aeries';
+          const rule = book.groups[gi].rule;
+          rule.count = useAeries ? rule.aeriesCount : rule.written.count;
+          group.rule.count = rule.count;
+          original = calculate(book);
+          env.drops?.[gi]?.save?.(useAeries).catch(() => {
+            message = 'Could not save this drop choice on this browser.';
+            render();
+          });
+          break;
+        }
         case 'rules':
           toggle(rules, gi);
           break;

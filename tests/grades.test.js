@@ -153,6 +153,7 @@ test('each numbered rule drops a distinct score, regardless of the published tot
     assert.equal(prepare(b), '');
     assert.equal(g.rule.count, 2);
     assert.equal(!!g.rule.differs, percent !== 100);
+    if (g.rule.differs) assert.equal(g.rule.aeriesCount, 1);
     assert.deepEqual(calculate(b).groups[0].affected, g.rows.slice(0, 2));
     assert.equal(grade(b), 100);
     assert.equal(b.percent, percent);
@@ -164,6 +165,23 @@ test('each numbered rule drops a distinct score, regardless of the published tot
     assert.equal(scoreForImpact(b, 0, 0, original, 6), 106);
   }
 });
+test('Aeries drops require a unique match to earned and possible before editing', () => {
+  const text = 'Drop the Lowest 1 Scores in Tests According To % Score and Replace with Nothing.';
+  const g = { ...group(100, row(50), row(80), row(100)), rules: [text, text] };
+  const b = book(g);
+  for (const [earned, possible, matched] of [[230, 300, 0], [180, 200, 1], [179, 200, null], [180, 201, null]]) {
+    Object.assign(g, { earned, possible });
+    b.percent = round(earned / possible * 100);
+    assert.equal(prepare(b), '');
+    assert.equal(g.rule.aeriesCount, matched);
+    assert.equal(g.rule.count, 2);
+  }
+  g.rows[0].factor = 0;
+  Object.assign(g, { earned: 180, possible: 200 });
+  b.percent = 90;
+  assert.equal(prepare(b), '');
+  assert.equal(g.rule.aeriesCount, null);
+});
 test('multiple drops skip blanks, excused work and extra credit, and keep validation intact', () => {
   const text = 'Drop the Lowest 1 Scores in Tests According To % Score and Replace with Nothing.';
   const g = { ...group(100, row(null), { ...row(0), excluded: true }, row(5, 0), row(30), row(80), row(90)),
@@ -171,6 +189,7 @@ test('multiple drops skip blanks, excused work and extra credit, and keep valida
   const b = { ...book(g), weighted: false, percent: 87.5 };
   assert.equal(prepare(b), '');
   assert.equal(grade(b), 95);
+  assert.equal(g.rule.aeriesCount, 1);
   assert.deepEqual(calculate(b).groups[0].affected, g.rows.slice(3, 5));
   b.percent = 60;
   assert.match(prepare(b), /grade/);

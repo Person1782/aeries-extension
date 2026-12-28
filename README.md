@@ -39,7 +39,9 @@ Local tracking starts on the first readable class visit. Reopening the class com
 
 Chrome local extension storage holds preferences, hashed identifiers, the latest scores, changes and unread markers. Treat this as private data. On a shared profile, choose **Settings → Clear local grade data** to erase snapshots and disable tracking. Turning off tracking alone preserves existing records. Developer exports omit student and teacher identities, assignment names and comments. They still contain grades, dates, categories and rule text. Inspect any file before sharing.
 
-The extension checks a weighted or total-points calculation against the published grade before showing projections. Differences outside visible rows are labeled and held constant unless edited. Each listed drop rule counts once. For example, two rules that each drop the lowest percentage remove the two lowest eligible scores. If that differs from the category total in Aeries, the extension shows both totals and uses the written rules for projections. Unsupported combinations pause projections. The actual grade always comes from Aeries.
+The extension checks a weighted or total-points calculation against the published grade before showing projections. Differences outside visible rows are labeled and held constant unless edited. Unsupported combinations pause projections. The actual grade always comes from Aeries.
+
+If the written drops disagree with the published category total, choose how to project grades under that category. **Written rules** counts every listed rule by default. **Aeries** uses the smaller drop count that reproduces both earned and possible totals. This option appears only for a unique match. The count stays fixed as edited scores change which assignments drop. The extension remembers the choice locally for that student, class, term and category. Try it in the sample engineering class.
 
 Estimates can differ from the teacher's grade, especially with hidden settings or rounding. Unsupported layouts leave Aeries available. If a page looks incomplete, use **Original**, confirm the class and term, and refresh.
 

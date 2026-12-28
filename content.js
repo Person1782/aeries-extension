@@ -148,7 +148,7 @@
       if (detail ? !book : !list.length) return fallback('No supported gradebook found on this page.');
       const year = reader.schoolYear(document);
       const identity = who ? who + '|' + year : '';
-      const { colors, track } = await GradeTracking.load(
+      const { colors, drops, track } = await GradeTracking.load(
         identity, book, list, prefs.remember, () => current === revision && who === student()
       );
       const sheet = await styles;
@@ -161,6 +161,7 @@
       const environment = {
         prefs,
         colors,
+        drops,
         book,
         track,
         classes: list,

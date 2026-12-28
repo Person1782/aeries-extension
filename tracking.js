@@ -94,9 +94,17 @@ const GradeTracking = (() => {
   async function load(student, book, classes, enabled, isCurrent) {
     const keys = await Promise.all((book ? [book] : classes).map(c => keyFor(student, c)));
     const ids = keys.map(key => key && 'color:' + key);
-    const data = await local.get((enabled ? ids.concat(keys) : ids).filter(Boolean));
+    const dropKeys = await Promise.all((book?.groups || []).map(async g =>
+      keys[0] && g.rules?.length ? 'drops:' + await hash([keys[0], g.name]) : null));
+    const data = await local.get([...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
-    if (book) return { colors, track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
+    if (book) {
+      const drops = dropKeys.map(key => ({
+        useAeries: data[key] === true,
+        save: key && (on => on ? local.set({ [key]: true }) : local.remove(key)),
+      }));
+      return { colors, drops, track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
+    }
     if (enabled) classes.forEach((c, i) => {
       const saved = data[keys[i]];
       if (!saved) return;

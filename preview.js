@@ -88,7 +88,11 @@
       false
     ),
     course('Engineering Design', 'Kim, Robin', 4, [
-      group('Design', 100, [row('Mechanical advantage', 97, 100, '10-30')]),
+      group('Design', 100, [
+        row('Mechanical advantage', 97, 100, '10-30'),
+        row('Design review', 100, 100, '10-21'),
+        row('Prototype', 80, 100, '10-10'),
+      ], [1, 2].map(n => `Rule ${n} - Drop the Lowest 1 Scores in Design According To % Score and Replace with Nothing.`)),
     ]),
     course('Chemistry Lab', 'Wong, Casey', 5, [
       group('Labs', 50, [row('Lab report', 48, 50, '11-05')]),

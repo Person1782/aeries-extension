@@ -91,6 +91,22 @@ const GradeMath = (() => {
     return { ...first, count: rules.reduce((sum, r) => sum + r.count, 0) };
   }
 
+  // Undo the last drop first. Only offer a second mode for a unique match
+  // to both published totals, using the unedited scores.
+  function matchingDrops(group, { earned, possible, affected }) {
+    let match = null;
+    for (let i = affected.length - 1; i >= 0; i--) {
+      const row = affected[i];
+      earned += row.score * (row.factor ?? 1);
+      possible += row.max * (row.factor ?? 1);
+      if (Math.abs(round(group.earned - earned)) <= 0.01 && Math.abs(round(group.possible - possible)) <= 0.01) {
+        if (match !== null) return null;
+        match = i;
+      }
+    }
+    return match;
+  }
+
   // Compare to Aeries *before* editing. Accept display rounding or truncation.
   function prepare(book) {
     if (book.problem) return book.problem;
@@ -126,8 +142,13 @@ const GradeMath = (() => {
       const earned = round(g.earned - visible.earned),
         possible = round(g.possible - visible.possible);
       const mismatch = Math.abs(earned) > 0.01 || Math.abs(possible) > 0.01;
-      if (g.rules?.length > 1 && mismatch) {
+      if (mismatch && g.rule?.replace === 'nothing') {
+        const count = matchingDrops(g, visible);
+        if (count === null && g.rules?.length === 1)
+          return 'The visible scores do not match the total for ' + g.name + '.';
         g.rule.differs = true;
+        g.rule.aeriesCount = count;
+        g.rule.written = { count: g.rule.count, earned: visible.earned, possible: visible.possible };
         g.offset = null;
         continue;
       }
