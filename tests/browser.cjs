@@ -58,6 +58,8 @@ function detail(changed = false) {
             <aside style="position:absolute">Calendar</aside>
             <script>
               const classes = document.querySelector('.classesSection');
+              // A dashboard widget may intercept native drag gestures.
+              classes.addEventListener('dragstart', e => e.preventDefault());
               function layout() { document.querySelector('aside').style.top = classes.getBoundingClientRect().bottom + 'px'; }
               addEventListener('resize', layout);
               layout();
@@ -118,6 +120,16 @@ function detail(changed = false) {
     console.log('Dashboard and restricted URL match OK');
     const names = () => p.locator('.course .stretch').allTextContents();
     const initial = await names();
+    assert.equal(await p.locator('.course[title], .course[draggable]').count(), 0);
+    const first = await courseRow(0).boundingBox();
+    await p.mouse.move(first.x + 30, first.y + first.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(first.x + 30, first.y + first.height * 1.5);
+    assert.equal(await p.locator('.course.dragging').count(), 1);
+    await p.keyboard.press('Escape');
+    await p.mouse.up();
+    assert.deepEqual(await names(), initial);
+    assert.equal(await p.locator('.course.dragging, .course.after, .course.before').count(), 0);
     await courseRow(0).locator('.stretch').dragTo(courseRow(2));
     assert.deepEqual(await names(), ['Math', 'History', initial[0], ...initial.slice(3)]);
     assert.equal(await accent(courseRow(2)), '#894dce');
@@ -127,8 +139,14 @@ function detail(changed = false) {
     await click('View all grades');
     await courseRow(0).waitFor();
     assert.equal(await text('.stretch'), 'Math');
+    const home = await browser.newPage();
+    await home.goto(base + 'Dashboard.aspx');
+    const topClass = home.locator('.course .stretch').first();
+    assert.equal(await topClass.innerText(), 'Math');
     await courseRow(2).dragTo(courseRow(0));
     assert.deepEqual(await names(), initial);
+    await topClass.filter({ hasText: initial[0] }).waitFor({ timeout: 3000 });
+    await home.close();
     await courseRow(0).locator('.stretch').press('Alt+ArrowDown');
     assert.equal(await text('.stretch'), 'Math');
     await click('Settings');

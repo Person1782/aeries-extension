@@ -18,8 +18,8 @@
     notice,
     timer,
     revision = 0;
-  let waitingFor, lastStudent = student(), errorTimer, lastView, syncColors;
-  chrome.storage.local.onChanged.addListener(changes => syncColors?.(changes));
+  let waitingFor, lastStudent = student(), errorTimer, lastView, syncSettings;
+  chrome.storage.local.onChanged.addListener(changes => syncSettings?.(changes));
 
   // Aeries positions dashboard widgets on resize, even when only Classes changed size.
   const layout = dashboard ? new ResizeObserver(() => window.dispatchEvent(new Event('resize'))) : null;
@@ -27,7 +27,7 @@
   // Keep Aeries' own layout box and project its original controls into it on demand.
   const original = document.createElement('slot');
   function restore() {
-    syncColors = null;
+    syncSettings = null;
     notice?.remove();
     original.style.display = '';
     shadow?.replaceChildren(original);
@@ -177,7 +177,7 @@
         retry: dashboard || detail ? refresh : () => location.reload(),
       };
       shadow.replaceChildren(root, original);
-      syncColors = GradeView.mount(root, environment);
+      syncSettings = GradeView.mount(root, environment);
       root.addEventListener('keydown', ev => {
         if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault();
         ev.stopPropagation();

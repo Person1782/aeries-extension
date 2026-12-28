@@ -109,13 +109,23 @@ const GradeTracking = (() => {
     });
     // Keep the original indices for links and colors. New classes follow the saved ones.
     const orderIds = await Promise.all(classes.map((c, i) => keys[i] || hash([c.name, c.term, c.period, c.teacher])));
-    const ranks = new Map((data[orderKey] || []).map((key, i) => [key, i]));
-    const rank = i => ranks.get(orderIds[i]) ?? ranks.size;
-    const order = classes.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
+    function sorted(ids = []) {
+      const ranks = new Map(ids.map((key, i) => [key, i]));
+      const rank = i => ranks.get(orderIds[i]) ?? ranks.size;
+      return classes.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
+    }
+    const order = sorted(data[orderKey]);
+    function syncOrder(changes) {
+      if (!changes[orderKey]) return;
+      const next = sorted(changes[orderKey].newValue);
+      if (next.every((id, i) => order[i] === id)) return;
+      order.splice(0, order.length, ...next);
+      return true;
+    }
     const saveOrder = orderKey && (indices => indices
       ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
       : local.remove(orderKey));
-    return { colors, order, saveOrder };
+    return { colors, order, saveOrder, syncOrder };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

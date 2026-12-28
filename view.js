@@ -139,7 +139,7 @@ const GradeView = (() => {
               : c.mark || allBlank
                 ? ''
                 : '<small>' + e(c.reason || 'Grade not shown') + '</small>';
-          return `<div class="course" data-course="${i}"${visible.length > 1 ? ' draggable="true" title="Drag to reorder or use Alt + ↑ / ↓ on the class name"' : ''}>
+          return `<div class="course" data-course="${i}">
           <div class="course-name">${button('course:' + i, e(c.name), 'stretch')}<small class="details">${details.map(t => `<span>${e(t)}</span>`).join('')}</small></div>
           <div class="counts">${c.count ? button('unread:' + i, c.count + ' new', 'new-btn') : ''}
           ${button('missing:' + i, c.missing != null ? c.missing + ' missing' : '— missing', 'missing-btn', c.missing == null ? 'Missing count unavailable' : 'View missing work')}</div>
@@ -162,7 +162,7 @@ const GradeView = (() => {
       });
     }
     function bindOrder(list) {
-      let source, target;
+      let source, target, startY, dragged;
       function move(from, to) {
         if (!to || from === to) return;
         const visible = order.filter(inTerm);
@@ -180,37 +180,45 @@ const GradeView = (() => {
         root.querySelector(`[data-action="course:${id}"]`).focus();
       }
       list.onkeydown = ev => {
+        if (ev.key === 'Escape') return cancel();
         if (!ev.altKey || !ev.target.matches('.stretch') || !['ArrowUp', 'ArrowDown'].includes(ev.key)) return;
         ev.preventDefault();
         const row = ev.target.closest('.course');
         move(row, ev.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling);
       };
-      list.ondragstart = ev => {
-        source = ev.target.closest('.course');
-        if (!source) return;
-        ev.dataTransfer.effectAllowed = 'move';
-        source.classList.add('dragging');
-      };
-      list.ondragover = ev => {
-        if (!source) return;
-        ev.preventDefault();
-        const row = ev.target.closest('.course');
-        if (row === target) return;
-        target?.classList.remove('before', 'after');
-        target = row;
-        if (row && row !== source)
-          row.classList.add(source.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before');
-      };
-      list.ondrop = ev => {
-        if (!source) return;
-        ev.preventDefault();
-        move(source, ev.target.closest('.course'));
-      };
-      list.ondragend = () => {
+      // Keep the gesture inside the list, even if the dashboard cancels native drags.
+      function cancel() {
         source?.classList.remove('dragging');
         target?.classList.remove('before', 'after');
         source = target = null;
+      }
+      list.onmousedown = ev => ev.stopPropagation();
+      list.onpointerdown = ev => {
+        if (!ev.isPrimary || ev.button !== 0) return;
+        dragged = false;
+        source = ev.target.closest('.course');
+        if (!source) return;
+        ev.stopPropagation();
+        startY = ev.clientY;
+        ev.target.setPointerCapture(ev.pointerId);
       };
+      list.onpointermove = ev => {
+        if (!source || !ev.isPrimary || (!dragged && Math.abs(ev.clientY - startY) < 5)) return;
+        dragged = true;
+        source.classList.add('dragging');
+        const row = list.getRootNode().elementFromPoint(ev.clientX, ev.clientY)?.closest('.course');
+        if (row === target) return;
+        target?.classList.remove('before', 'after');
+        target = row;
+        if (row && row !== source) row.classList.add(source.offsetTop < row.offsetTop ? 'after' : 'before');
+      };
+      list.onpointerup = ev => {
+        if (!ev.isPrimary) return;
+        if (source && target) move(source, target);
+        cancel();
+      };
+      list.onpointercancel = list.onlostpointercapture = cancel;
+      list.onclick = ev => { if (dragged && ev.detail) ev.stopPropagation(); };
     }
 
     function overview(calc, warning) {
@@ -860,7 +868,10 @@ const GradeView = (() => {
       next?.setSelectionRange(pos, pos);
     };
     render();
-    return colors.sync;
+    return changes => {
+      colors.sync(changes);
+      if (env.syncOrder?.(changes)) render();
+    };
   }
   return { mount };
 })();
