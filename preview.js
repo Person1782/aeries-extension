@@ -99,6 +99,7 @@
       group('Tests', 40, [row('Bonding quiz', 45, 50, '10-30')]),
     ]),
   ];
+  const colors = courses.map(() => ({}));
   function show(i, filter = 'all', summary = false) {
     const book = courses[i],
       track = book?.track;
@@ -127,6 +128,7 @@
       book,
       track,
       classes: courses,
+      colors: book ? [colors[i]] : colors,
       prefs,
       filter,
       year: '2026–27',

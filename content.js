@@ -18,7 +18,8 @@
     notice,
     timer,
     revision = 0;
-  let waitingFor, lastStudent = student(), errorTimer, lastView;
+  let waitingFor, lastStudent = student(), errorTimer, lastView, syncColors;
+  chrome.storage.local.onChanged.addListener(changes => syncColors?.(changes));
 
   // Aeries positions dashboard widgets on resize, even when only Classes changed size.
   const layout = dashboard ? new ResizeObserver(() => window.dispatchEvent(new Event('resize'))) : null;
@@ -26,6 +27,7 @@
   // Keep Aeries' own layout box and project its original controls into it on demand.
   const original = document.createElement('slot');
   function restore() {
+    syncColors = null;
     notice?.remove();
     original.style.display = '';
     shadow?.replaceChildren(original);
@@ -146,15 +148,9 @@
       if (detail ? !book : !list.length) return fallback('No supported gradebook found on this page.');
       const year = reader.schoolYear(document);
       const identity = who ? who + '|' + year : '';
-      const track = book
-        ? await GradeTracking.connect(
-            identity,
-            book,
-            prefs.remember,
-            () => current === revision && who === student()
-          )
-        : null;
-      if (!book) await GradeTracking.decorate(identity, list, prefs.remember);
+      const { colors, track } = await GradeTracking.load(
+        identity, book, list, prefs.remember, () => current === revision && who === student()
+      );
       const sheet = await styles;
       if (!sheet || current !== revision || !page.isConnected || who !== student()) return;
       if (page.shadowRoot && page.shadowRoot !== shadow) return;
@@ -164,6 +160,7 @@
       root.id = 'aeries-enhanced';
       const environment = {
         prefs,
+        colors,
         book,
         track,
         classes: list,
@@ -183,7 +180,7 @@
         importFile: file => GradeFiles.preview(file, root, refresh),
       };
       shadow.replaceChildren(root, original);
-      GradeView.mount(root, environment);
+      syncColors = GradeView.mount(root, environment);
       root.addEventListener('keydown', ev => {
         if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault();
         ev.stopPropagation();

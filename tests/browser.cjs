@@ -93,6 +93,20 @@ function detail(changed = false) {
     await checkWidth();
     assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.subject').count(), 0);
+    const accent = el => el.evaluate(n => getComputedStyle(n).getPropertyValue('--course').trim());
+    const courseRow = i => p.locator('.course').nth(i);
+    const choose = async (page, name) => {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByText(name, { exact: true }).click();
+    };
+    assert.equal(await accent(courseRow(0)), '#3169d9');
+    assert.equal(await accent(courseRow(1)), '#d93c4a');
+    assert.equal(await accent(courseRow(2)), '#eb8023');
+    assert.equal(await accent(courseRow(3)), '#179358');
+    await choose(p, 'Class colors');
+    await click('Purple');
+    await click('Close');
+    assert.equal(await accent(courseRow(0)), '#894dce');
     for (const mode of ['Original', 'Enhanced', 'Original', 'Enhanced']) {
       await click(mode);
       await p.waitForFunction(() =>
@@ -105,6 +119,7 @@ function detail(changed = false) {
     await click('View all grades');
     await p.locator('.course').first().waitFor();
     const grades = await p.locator('.course').allInnerTexts();
+    assert.equal(await accent(courseRow(0)), '#894dce');
     await checkWidth();
     assert.match(grades[1], /85%/);
     assert.match(grades[2], /B\+/);
@@ -133,6 +148,8 @@ function detail(changed = false) {
     await checkWidth();
     assert.ok(await p.locator('[id$="_dlGN"]').isHidden());
     assert.match(await text('h1'), /English 1-A/);
+    const overview = p.locator('.overview');
+    assert.equal(await accent(overview), '#894dce');
     assert.match(await text('.big'), /90%/);
     assert.equal(await p.locator('.subject').count(), 0);
     assert.equal(await p.getByRole('button', { name: 'Finals', exact: true }).count(), 0);
@@ -170,10 +187,31 @@ function detail(changed = false) {
     await click('Enhanced');
     await click('Reset all');
     assert.match(await text('.big.blue'), /90%/);
+    const score = p.locator('input[id^="score:"]').first();
+    await score.fill('77');
+    await choose(p, 'Change class color');
+    await p.locator('#customColor').fill('#285381');
+    await click('Close');
+    assert.equal(await accent(overview), '#285381');
+    const dashboard = await browser.newPage();
+    await dashboard.goto(base + 'Dashboard.aspx');
+    assert.equal(await accent(dashboard.locator('.course').first()), '#285381');
+    await choose(dashboard, 'Class colors');
+    await dashboard.getByRole('button', { name: 'Reset to default' }).click();
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('#AeriesFullPageContent')
+      .shadowRoot.querySelector('.overview')).getPropertyValue('--course').trim() === '#3169d9');
+    assert.equal(await score.inputValue(), '77');
+    assert.match(await text('.big.blue'), /77%/);
+    await dashboard.close();
+    await choose(p, 'Change class color');
+    await click('Teal');
+    await click('Close');
+    console.log('Class colors, custom color, live reset and draft preservation OK');
     console.log('Live extension on sample school markup, original view preservation and reset OK');
     changed = true;
     await p.reload();
     await p.locator('.dot').first().waitFor();
+    assert.equal(await accent(overview), '#138b90');
     assert.match(await text('.metrics'), /\+5%/);
     await click('Edit');
     assert.equal(await p.getByLabel('New work earned').inputValue(), '');
@@ -199,6 +237,7 @@ function detail(changed = false) {
       view.outerHTML = view.outerHTML;
     });
     await p.locator('.metrics').waitFor();
+    assert.equal(await accent(overview), '#3169d9');
     assert.doesNotMatch(await text('.metrics'), /\+5%/);
     console.log('New assignments, grade changes, read state and student isolation OK');
     await p.evaluate(() => {
@@ -221,12 +260,20 @@ function detail(changed = false) {
     await click('Enhanced');
     await click('Settings');
     assert.doesNotMatch(await text('dialog'), /goal/i);
+    await p.locator('#colors summary').click();
     await p.getByLabel('Appearance').selectOption('dark');
     assert.equal(await p.locator('.ae.dark').count(), 1);
+    assert.ok(await p.locator('.swatches').isVisible());
+    await p.getByLabel('Color scheme').selectOption('custom');
+    await p.locator('#accent').fill('#aabbcc');
+    assert.equal(await accent(overview), '#aabbcc');
+    await click('Gold');
+    assert.equal(await p.locator('#scheme').inputValue(), 'class');
     await p.getByLabel('Appearance').selectOption('light');
     await p.getByLabel('Remember grades', { exact: false }).click();
     await p.locator('dialog').waitFor({ state: 'detached' });
     await p.locator('.big').waitFor();
+    assert.equal(await accent(overview), '#dba414');
     assert.doesNotMatch(await text('.metrics'), /goal|pts to go/i);
     const rule = 'Drop the Lowest 1 Scores in Essays According To % Score and Replace with Nothing.';
     const cards = [70, 100].map(score => `<div class="Card"><div class="TextHeading">Paper ${score}</div>

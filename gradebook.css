@@ -1051,3 +1051,96 @@
     display: none;
   }
 }
+
+/* Class color marks the course. Marks, impact and projected values keep their own colors. */
+.ae:not([data-scheme="classic"]) {
+  --gutter: clamp(16px, 2.5cqw, 32px);
+  & .course, & .overview, & .category-heading, & .chart {
+    --title: light-dark(oklch(from var(--course) 41% min(c, .14) h), oklch(from var(--course) 83% min(c, .12) h));
+    --wash: color-mix(in srgb, var(--course) 13%, var(--solid));
+  }
+  & .course { padding-left: 17px; }
+  & .course::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    height: 52%;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--course);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  & .course .stretch, & .chart { color: var(--title); }
+  & .course:hover { background: var(--wash); }
+  & .overview {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    background: var(--wash);
+    color: var(--title);
+    box-shadow: inset 5px 0 var(--course);
+    border: 0;
+  }
+  & .overview .details { color: inherit; }
+  & .numbers, & .category-heading strong { color: var(--ink); }
+  & .overview .mark { background: var(--solid); }
+  & .category { border-color: transparent; }
+  & .category-heading {
+    --bar: color-mix(in srgb, var(--course) 7%, var(--solid));
+    padding-block: 12px;
+    background: var(--bar);
+    box-shadow: 10px 0 var(--bar), -10px 0 var(--bar);
+    color: var(--title);
+  }
+  & .history-list .highlight { background: color-mix(in srgb, var(--course) 16%, var(--solid)); }
+}
+.ae[data-scheme="navy"] {
+  & .overview { background: #112e52; color: white; box-shadow: inset 5px 0 #52d7c7; }
+  & .numbers, & .numbers small { color: white; }
+  & .overview .big.blue { color: #78ebda; }
+  & .primary { background: #006f73; border-color: #006f73; }
+  & :is(.link, .new-btn:not(.active)) { color: light-dark(#006f73, #78ebda); }
+  & .dot { background: #158d91; }
+}
+.ae[data-scheme="cobalt"] {
+  & .dot { background: #e87b00; }
+  & .new-btn:not(.active) { color: light-dark(#a85100, #ffbb6c); }
+}
+#colors summary { color: var(--blue); cursor: pointer; font-weight: 550; }
+#colors .scheme { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 15px; }
+.ae #colors .scheme label { margin: 0 auto 0 0; }
+#colors input[type="color"] {
+  width: 36px;
+  padding: 3px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+#colors .color-picker {
+  margin-top: 10px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--course) 9%, var(--solid));
+  border-left: 4px solid var(--course);
+  overflow-wrap: anywhere;
+}
+.color-picker select { width: 100%; }
+.swatches {
+  margin-block: 16px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  justify-items: center;
+  gap: 8px;
+}
+.ae .swatches button {
+  width: min(100%, 32px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #0001;
+}
+.swatches button:is([aria-pressed="true"], :hover) { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--ink); }
+.ae .swatches button:focus-visible { outline-offset: 5px; }
+.color-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.ae .color-actions label { margin: 0 auto 0 0; cursor: pointer; }
+.ae .color-actions button:disabled { color: var(--muted); cursor: default; font-weight: 400; }
+#colors small:not(:empty) { margin-top: 10px; }
+@media (max-width: 480px) {
+  .swatches { grid-template-columns: repeat(5, 1fr); gap: 12px 6px; }
+}

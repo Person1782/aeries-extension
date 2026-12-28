@@ -52,6 +52,7 @@ const GradeView = (() => {
   }
   function mount(root, env) {
     const { prefs, book, track } = env;
+    const colors = GradeColors.bind(root, env, saveSettings);
     const issue = book ? GradeMath.prepare(book) : '';
     const original = book && calculate(book);
     const baseline = book?.groups.some(g => g.rule?.differs) ? book.percent : original?.percent;
@@ -134,7 +135,7 @@ const GradeView = (() => {
               : c.mark || allBlank
                 ? ''
                 : '<small>' + e(c.reason || 'Grade not shown') + '</small>';
-          return `<div class="course">
+          return `<div class="course" data-course="${i}">
           <div class="course-name">${button('course:' + i, e(c.name), 'stretch')}<small class="details">${details.map(t => `<span>${e(t)}</span>`).join('')}</small></div>
           <div class="counts">${c.count ? button('unread:' + i, c.count + ' new', 'new-btn') : ''}
           ${button('missing:' + i, c.missing != null ? c.missing + ' missing' : '— missing', 'missing-btn', c.missing == null ? 'Missing count unavailable' : 'View missing work')}</div>
@@ -379,6 +380,7 @@ const GradeView = (() => {
         const checkbox = (id, label) =>
           `<label class="check"><input type="checkbox" id="${id}" ${prefs[id] ? 'checked' : ''}>${label}</label>`;
         body = `<label>Appearance <select id="theme">${['light', 'dark', 'system'].map(t => option(t, t, prefs.theme === t)).join('')}</select></label>
+          <div id="colors"></div>
           ${checkbox('zeros', 'Include zeros in the missing filter')}
           ${checkbox('remember', 'Remember grades and new work on this browser')}
           <small>Updates when you open a class. No cross-device sync. Clearing local data also turns off tracking.</small>
@@ -386,7 +388,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.14</small>`;
+          </details><small>Aeries Enhanced 0.1.15</small>`;
       }
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -433,10 +435,13 @@ const GradeView = (() => {
         prefs.theme === 'dark' ||
         (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
       root.className = dark ? 'ae dark' : 'ae';
+      const keepColorsOpen = modal === 'settings' && root.querySelector('dialog[open] #colors details[open]');
       root.innerHTML = top() +
         (message ? `<div class="notice">${e(message)} ${button('dismiss', 'Dismiss', 'link')}</div>` : '') +
         body +
         (modal ? panel() : '');
+      colors.paint();
+      if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
       }
@@ -792,6 +797,7 @@ const GradeView = (() => {
       next?.setSelectionRange(pos, pos);
     };
     render();
+    return colors.sync;
   }
   return { mount };
 })();

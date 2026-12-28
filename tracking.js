@@ -3,6 +3,8 @@
 const GradeTracking = (() => {
   const defaults = {
     theme: 'light',
+    scheme: 'class',
+    accent: '#7154cb',
     zeros: false,
     original: false,
     remember: true,
@@ -27,6 +29,8 @@ const GradeTracking = (() => {
     if (!student || !course.term || !period || !course.name) return null;
     return prefix + (await hash([student, course.name.toLowerCase(), course.term.toLowerCase(), period]));
   }
+
+  const saveColor = (key, value) => value ? local.set({ [key]: value }) : local.remove(key);
 
   // A renamed row with the same school ID remains the same assignment.
   async function observe(book, previous) {
@@ -60,12 +64,9 @@ const GradeTracking = (() => {
     };
   }
 
-  async function connect(student, book, enabled, isCurrent) {
+  async function connect(key, book, saved, isCurrent) {
     const empty = { unread: [], changes: [], last: null };
-    if (!local || !enabled) return empty;
-    const key = await keyFor(student, book);
     if (!key) return empty;
-    const saved = (await local.get(key))[key];
     const year = book.dates?.[0]?.slice(0, 4);
     const previous = saved?.year === year ? saved : null;
     if (
@@ -89,17 +90,21 @@ const GradeTracking = (() => {
     };
   }
 
-  async function decorate(student, classes, enabled) {
-    if (!local || !enabled || !student) return;
-    const keys = await Promise.all(classes.map(c => keyFor(student, c)));
-    const snapshots = await local.get(keys.filter(Boolean));
-    classes.forEach((c, i) => {
-      const saved = snapshots[keys[i]];
+  // Reuse one hash per course and one read. Colors work even when grade tracking is off.
+  async function load(student, book, classes, enabled, isCurrent) {
+    const keys = await Promise.all((book ? [book] : classes).map(c => keyFor(student, c)));
+    const ids = keys.map(key => key && 'color:' + key);
+    const data = await local.get((enabled ? ids.concat(keys) : ids).filter(Boolean));
+    const colors = ids.map(key => ({ key, value: data[key] }));
+    if (book) return { colors, track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
+    if (enabled) classes.forEach((c, i) => {
+      const saved = data[keys[i]];
       if (!saved) return;
       if (saved.year && /\b20\d\d\b/.test(c.term) && !c.term.includes(saved.year)) return;
       c.count = saved.unread.length;
       c.last = saved.percent !== c.percent ? saved.percent : saved.last;
     });
+    return { colors };
   }
-  return { defaults, prefs, savePrefs, clear, observe, connect, decorate };
+  return { defaults, prefs, savePrefs, clear, observe, load, saveColor };
 })();
