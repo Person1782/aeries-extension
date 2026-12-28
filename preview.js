@@ -104,6 +104,7 @@
     ]),
   ];
   const colors = courses.map(() => ({}));
+  const order = courses.map((_, i) => i);
   function show(i, filter = 'all', summary = false) {
     const book = courses[i],
       track = book?.track;
@@ -132,6 +133,7 @@
       book,
       track,
       classes: courses,
+      order,
       colors: book ? [colors[i]] : colors,
       prefs,
       filter,

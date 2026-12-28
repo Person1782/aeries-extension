@@ -17,6 +17,7 @@ No build step, account setup or package installation is needed to run the extens
 
 ## Using the gradebook
 
+- Drag a class row onto another row in the dashboard or Gradebook to move it there. With a class name focused, **Alt + ↑ / ↓** moves it one place. Filtering by term leaves hidden classes in place. Your order is saved on this browser per student and school year. **••• → Reset class order** restores the original list.
 - Choose a term on the class list. Click a class name to open it, or choose its missing or new count to filter the assignments. The class title opens the Aeries course selector.
 - The class picker, term and grade stay visible as you scroll. **Edit** shows the projected letter and percentage beside the actual grade. Scroll to the top for settings and the **Original** switch.
 - The actual letter comes from Aeries. For changes, the projected letter uses the displayed percentage and estimates A at 93%, A− at 90%, B+ at 87%, B at 83%, and the same pattern through D− at 60%. Your teacher’s cutoffs may differ.

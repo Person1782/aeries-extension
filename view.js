@@ -51,7 +51,7 @@ const GradeView = (() => {
     return option(i, [c.name, term, period].filter(Boolean).join(' · '), c.selected);
   }
   function mount(root, env) {
-    const { prefs, book, track } = env;
+    const { prefs, book, track, order } = env;
     const colors = GradeColors.bind(root, env, saveSettings);
     const issue = book ? GradeMath.prepare(book) : '';
     if (!issue) book?.groups.forEach(({ rule }) => {
@@ -124,13 +124,13 @@ const GradeView = (() => {
         <span class="switch">${button('original', 'Original', prefs.original ? 'on' : '')}${button('enhanced', 'Enhanced', prefs.original ? '' : 'on')}</span>
         </div></header>`;
     }
+    const inTerm = i => term === '*' || env.classes[i].term === term;
     function summary() {
-      const allBlank = env.classes
-        .filter(c => term === '*' || term === c.term)
-        .every(c => c.percent == null && !c.mark && !c.reason);
-      const courses = env.classes
-        .map((c, i) => {
-          if (term !== '*' && term !== c.term) return '';
+      const visible = order.filter(inTerm);
+      const allBlank = visible.map(i => env.classes[i]).every(c => c.percent == null && !c.mark && !c.reason);
+      const courses = visible
+        .map(i => {
+          const c = env.classes[i];
           const details = [periodName(c.period), c.teacher, term === '*' ? c.term : ''].filter(Boolean);
           const change = Number.isFinite(c.last) && c.percent != null && c.last !== c.percent;
           const grade =
@@ -139,7 +139,7 @@ const GradeView = (() => {
               : c.mark || allBlank
                 ? ''
                 : '<small>' + e(c.reason || 'Grade not shown') + '</small>';
-          return `<div class="course" data-course="${i}">
+          return `<div class="course" data-course="${i}"${visible.length > 1 ? ' draggable="true" title="Drag to reorder or use Alt + ↑ / ↓ on the class name"' : ''}>
           <div class="course-name">${button('course:' + i, e(c.name), 'stretch')}<small class="details">${details.map(t => `<span>${e(t)}</span>`).join('')}</small></div>
           <div class="counts">${c.count ? button('unread:' + i, c.count + ' new', 'new-btn') : ''}
           ${button('missing:' + i, c.missing != null ? c.missing + ' missing' : '— missing', 'missing-btn', c.missing == null ? 'Missing count unavailable' : 'View missing work')}</div>
@@ -152,6 +152,67 @@ const GradeView = (() => {
         <section class="glass">${courses}</section>
         ${env.dashboard ? button('back', 'View all grades', 'link') : ''}</main>`;
     }
+
+    function saveOrder(reset = false) {
+      if (env.demo) return;
+      if (!env.saveOrder) message = 'Class order lasts until reload because Aeries did not identify this student.';
+      else env.saveOrder(reset ? null : order).catch(() => {
+        message = 'Could not save the class order on this browser.';
+        render();
+      });
+    }
+    function bindOrder(list) {
+      let source, target;
+      function move(from, to) {
+        if (!to || from === to) return;
+        const visible = order.filter(inTerm);
+        const id = +from.dataset.course;
+        const end = visible.indexOf(+to.dataset.course);
+        visible.splice(visible.indexOf(id), 1);
+        visible.splice(end, 0, id);
+        // Only replace the slots belonging to the visible term.
+        let j = 0;
+        order.forEach((i, k) => {
+          if (inTerm(i)) order[k] = visible[j++];
+        });
+        saveOrder();
+        render();
+        root.querySelector(`[data-action="course:${id}"]`).focus();
+      }
+      list.onkeydown = ev => {
+        if (!ev.altKey || !ev.target.matches('.stretch') || !['ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+        ev.preventDefault();
+        const row = ev.target.closest('.course');
+        move(row, ev.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling);
+      };
+      list.ondragstart = ev => {
+        source = ev.target.closest('.course');
+        if (!source) return;
+        ev.dataTransfer.effectAllowed = 'move';
+        source.classList.add('dragging');
+      };
+      list.ondragover = ev => {
+        if (!source) return;
+        ev.preventDefault();
+        const row = ev.target.closest('.course');
+        if (row === target) return;
+        target?.classList.remove('before', 'after');
+        target = row;
+        if (row && row !== source)
+          row.classList.add(source.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before');
+      };
+      list.ondrop = ev => {
+        if (!source) return;
+        ev.preventDefault();
+        move(source, ev.target.closest('.course'));
+      };
+      list.ondragend = () => {
+        source?.classList.remove('dragging');
+        target?.classList.remove('before', 'after');
+        source = target = null;
+      };
+    }
+
     function overview(calc, warning) {
       const b = book;
       const dates =
@@ -401,6 +462,7 @@ const GradeView = (() => {
           `<label class="check"><input type="checkbox" id="${id}" ${prefs[id] ? 'checked' : ''}>${label}</label>`;
         body = `<label>Appearance <select id="theme">${['light', 'dark', 'system'].map(t => option(t, t, prefs.theme === t)).join('')}</select></label>
           <div id="colors"></div>
+          ${!book && order.some((v, i) => v !== i) ? button('reset-order', 'Reset class order', 'link') : ''}
           ${checkbox('zeros', 'Include zeros in the missing filter')}
           ${checkbox('remember', 'Remember grades and new work on this browser')}
           <small>Updates when you open a class. No cross-device sync. Clearing local data also turns off tracking.</small>
@@ -408,7 +470,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.16</small>`;
+          </details><small>Aeries Enhanced${env.version ? ' ' + e(env.version) : ''}</small>`;
       }
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -461,6 +523,7 @@ const GradeView = (() => {
         body +
         (modal ? panel() : '');
       colors.paint();
+      if (!book && !prefs.original) bindOrder(root.querySelector('.glass'));
       if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
@@ -559,6 +622,11 @@ const GradeView = (() => {
           root.querySelector('dialog').close();
           modal = '';
           return;
+        case 'reset-order':
+          order.sort((a, b) => a - b);
+          saveOrder(true);
+          modal = '';
+          break;
         case 'clear':
           if (
             !env.demo &&

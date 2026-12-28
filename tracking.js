@@ -96,7 +96,8 @@ const GradeTracking = (() => {
     const ids = keys.map(key => key && 'color:' + key);
     const dropKeys = await Promise.all((book?.groups || []).map(async g =>
       keys[0] && g.rules?.length ? 'drops:' + await hash([keys[0], g.name]) : null));
-    const data = await local.get([...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
+    const orderKey = !book && student ? 'order:' + await hash([student]) : null;
+    const data = await local.get([orderKey, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
@@ -112,7 +113,15 @@ const GradeTracking = (() => {
       c.count = saved.unread.length;
       c.last = saved.percent !== c.percent ? saved.percent : saved.last;
     });
-    return { colors };
+    // Keep the original indices for links and colors. New classes follow the saved ones.
+    const orderIds = await Promise.all(classes.map((c, i) => keys[i] || hash([c.name, c.term, c.period, c.teacher])));
+    const ranks = new Map((data[orderKey] || []).map((key, i) => [key, i]));
+    const rank = i => ranks.get(orderIds[i]) ?? ranks.size;
+    const order = classes.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
+    const saveOrder = orderKey && (indices => indices
+      ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
+      : local.remove(orderKey));
+    return { colors, order, saveOrder };
   }
   return { defaults, prefs, savePrefs, clear, observe, load, saveColor };
 })();

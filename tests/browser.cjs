@@ -116,6 +116,45 @@ function detail(changed = false) {
       assert.equal(await p.getByText('Dashboard fallback').isVisible(), mode === 'Original');
     }
     console.log('Dashboard and restricted URL match OK');
+    const names = () => p.locator('.course .stretch').allTextContents();
+    const initial = await names();
+    await courseRow(0).locator('.stretch').dragTo(courseRow(2));
+    assert.deepEqual(await names(), ['Math', 'History', initial[0], ...initial.slice(3)]);
+    assert.equal(await accent(courseRow(2)), '#894dce');
+    await p.reload();
+    await courseRow(0).waitFor();
+    assert.equal(await text('.stretch'), 'Math');
+    await click('View all grades');
+    await courseRow(0).waitFor();
+    assert.equal(await text('.stretch'), 'Math');
+    await courseRow(2).dragTo(courseRow(0));
+    assert.deepEqual(await names(), initial);
+    await courseRow(0).locator('.stretch').press('Alt+ArrowDown');
+    assert.equal(await text('.stretch'), 'Math');
+    await click('Settings');
+    await click('Reset class order');
+    assert.deepEqual(await names(), initial);
+    await goto('Dashboard');
+    await courseRow(0).waitFor();
+    assert.deepEqual(await names(), initial);
+    await p.route('**/GradebookSummary.aspx?terms', route => route.fulfill({
+      contentType: 'text/html',
+      body: summary(false).replace('Fall</td><td>P2', 'Spring</td><td>P2'),
+    }), { times: 2 });
+    await p.goto(base + 'GradebookSummary.aspx?terms');
+    await p.locator('#term').selectOption('Fall');
+    await courseRow(0).dragTo(courseRow(1));
+    await p.locator('#term').selectOption('*');
+    assert.deepEqual(await names(), ['History', 'Math', initial[0], ...initial.slice(3)]);
+    await p.reload();
+    assert.equal(await text('.stretch'), 'History');
+    await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'Another student'; });
+    await p.locator('.stretch').first().filter({ hasText: initial[0] }).waitFor();
+    assert.deepEqual(await names(), initial);
+    await goto('Dashboard');
+    await click('Settings');
+    await click('Reset class order');
+    console.log('Drag, keyboard, term and student isolation, matching colors and reset OK');
     await click('View all grades');
     await p.locator('.course').first().waitFor();
     const grades = await p.locator('.course').allInnerTexts();

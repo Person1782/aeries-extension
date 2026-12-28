@@ -148,7 +148,7 @@
       if (detail ? !book : !list.length) return fallback('No supported gradebook found on this page.');
       const year = reader.schoolYear(document);
       const identity = who ? who + '|' + year : '';
-      const { colors, drops, track } = await GradeTracking.load(
+      const saved = await GradeTracking.load(
         identity, book, list, prefs.remember, () => current === revision && who === student()
       );
       const sheet = await styles;
@@ -160,10 +160,9 @@
       root.id = 'aeries-enhanced';
       const environment = {
         prefs,
-        colors,
-        drops,
+        ...saved,
+        version: chrome.runtime.getManifest().version,
         book,
-        track,
         classes: list,
         dashboard,
         filter,

@@ -340,6 +340,21 @@
   padding: 16px 0;
   gap: 2cqw;
 }
+.course[draggable] .course-name { padding-left: 21px; }
+.course[draggable] .course-name::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 9px);
+  margin-left: -21px;
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, var(--muted) 1.3px, transparent 1.5px) 0 0 / 6px 6px;
+  opacity: .65;
+}
+.course[draggable] .stretch::after { cursor: grab; }
+.course.dragging { opacity: .45; }
+.course.before { box-shadow: inset 0 2px var(--blue); }
+.course.after { box-shadow: inset 0 -2px var(--blue); }
 .course + .course,
 .line.headings + .line,
 .row-details,
@@ -1008,6 +1023,7 @@
     gap: 9px;
     flex-wrap: wrap;
   }
+  .course[draggable] .counts { padding-left: 21px; }
   .course .counts {
     order: 5;
     width: 100%;
