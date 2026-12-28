@@ -453,6 +453,7 @@
 .ae .numbers small {
   font-size: 14px;
 }
+.big.blue { justify-content: flex-end; }
 .big {
   gap: 0.28em;
   font-size: clamp(23px, 2.55cqw, 32px);
@@ -1115,6 +1116,7 @@
   & .overview { background: #112e52; color: white; box-shadow: inset 5px 0 #52d7c7; }
   & .numbers, & .numbers small { color: white; }
   & .overview .big.blue { color: #78ebda; }
+  & .numbers { --green: #68e2ae; --red: #ffabab; }
   & .primary { background: #006f73; border-color: #006f73; }
   & :is(.link, .new-btn:not(.active)) { color: light-dark(#006f73, #78ebda); }
   & .dot { background: #158d91; }

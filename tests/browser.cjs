@@ -389,7 +389,7 @@ function detail(changed = false) {
     await p.keyboard.press('ArrowRight');
     assert.equal(await active(), 'impact:0:0');
     await p.keyboard.type('+0.5%');
-    assert.match(await text('.metrics'), /\+0\.5% overall/);
+    assert.match(await text('.overview'), /\+0\.5% overall/);
     assert.match(await text('.big.blue'), /97\.95%/);
     await p.keyboard.press('ArrowDown');
     assert.equal(await active(), 'impact:0:1');
@@ -411,13 +411,13 @@ function detail(changed = false) {
     await click('Done');
     await firstRow.locator('.impact').click();
     await p.keyboard.type('-1');
-    assert.match(await text('.metrics'), /-1% overall/);
+    assert.match(await text('.overview'), /-1% overall/);
     await firstRow.locator('.titlecell').click({ position: { x: 2, y: 2 } });
     assert.equal(await active(), 'score:0:0');
     await click('Grade history');
     await p.mouse.click(3, 3);
     await p.locator('dialog').waitFor({ state: 'hidden' });
-    assert.match(await text('.metrics'), /-1% overall/);
+    assert.match(await text('.overview'), /-1% overall/);
     await click('Done');
     assert.equal(await firstRow.locator('.percent').innerText(), '—');
     await p.locator('[data-action="max:0:0"]').click();
@@ -464,7 +464,7 @@ function detail(changed = false) {
     await scoreInput.pressSequentially('18');
     assert.notEqual(await otherImpact.innerText(), before);
     assert.match(await text('.big.blue'), /97.04%/);
-    assert.match(await text('.metrics'), /-0\.41% overall/);
+    assert.match(await text('.overview'), /-0\.41% overall/);
     assert.deepEqual(await scoreInput.boundingBox(), box);
     await possible.fill('');
     await scoreInput.focus();
@@ -522,6 +522,12 @@ function detail(changed = false) {
       assert.match(await text('.overview'), /97\.45%/);
       assert.ok((await p.locator('header').boundingBox()).y < 0);
       assert.match(await text('.big.blue'), /A\s*93\.16%/);
+      const change = pinned.locator('.loss');
+      assert.equal(await change.innerText(), '-4.29%');
+      assert.ok(await change.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return el.getRootNode().elementFromPoint(rect.x + 2, rect.y + rect.height / 2) === el;
+      }), 'The overall change must remain visible while scrolled');
       const box = await pinned.boundingBox();
       assert.ok(Math.abs(box.y) < 1 && box.x + box.width <= width);
       assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -529,6 +535,7 @@ function detail(changed = false) {
         grades.map(el => parseFloat(getComputedStyle(el).fontSize)));
       assert.ok(actual < projected && projected >= 20);
       await finalScore.fill('');
+      assert.doesNotMatch(await text('.overview'), /% overall/);
     }
     await p.setViewportSize({ width: 1366, height: 768 });
     await p.evaluate(() => window.scrollTo(0, 0));

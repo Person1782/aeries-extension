@@ -169,6 +169,7 @@ const GradeView = (() => {
       const projected = warning ? null : calc.percent;
       const difference = projected == null ? 0 : round(projected - baseline);
       const mark = GradeMath.letter(projected, b.mark, difference);
+      const changeLabel = difference ? ` · ${delta(difference)} overall` : '';
       return `<div class="overview${draft ? ' editing' : ''}">
         <div class="who">
           <h1 title="${e(b.name)}"><span>${e(b.name)}</span>${picker}</h1>
@@ -176,12 +177,12 @@ const GradeView = (() => {
         </div>
         <div class="numbers">
           <div><div class="big">${badge(b.mark)}${pct(b.percent)}</div><small>${draft ? 'Actual' : 'Overall grade'}</small></div>
-          ${draft ? `<div title="Estimated letter grade. Your teacher’s cutoffs may differ."><div class="big blue" role="status">${badge(mark)}${pct(projected)}</div><small>Projected</small></div>` : ''}
+          ${draft ? `<div title="Estimated letter grade. Your teacher’s cutoffs may differ."><div class="big blue" role="status">${badge(mark)}${pct(projected)}</div><small>Projected${changeLabel}</small></div>` : ''}
         </div>
       </div>
       <div class="course-info">
         <div class="details">${/^[\w.+-]+@[\w.-]+$/.test(b.email || '') ? `<a href="mailto:${e(b.email)}" title="${e(b.email)}">${e(b.teacher || b.email)}</a>` : e(b.teacher)}<span>${b.weighted ? 'Weighted' : 'By total score'}</span><span>${e(dates)}</span></div>
-        <div class="metrics">${draft ? (difference ? `<span>${delta(difference)} overall</span>` : '') : changeInfo}
+        <div class="metrics">${draft ? '' : changeInfo}
           ${button('history', icon('chart') + 'History', 'link', 'Grade history')}</div>
       </div>`;
     }
