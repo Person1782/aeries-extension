@@ -210,14 +210,21 @@ const AeriesReader = (() => {
     '[id*="sidebar" i], [class*="sidebar" i], [id*="navigation" i], [class*="navigation" i], ' +
     '[id*="sidemenu" i], [class*="sidemenu" i], [id*="mainmenu" i], [class*="mainmenu" i]';
   const unavailable = '[hidden], [inert], [disabled], .disabled, [aria-hidden="true"], [aria-disabled="true"]';
+  const menuTitle = link => clean((link.innerText || link.getAttribute('aria-label') || '').replace(/[\uE000-\uF8FF]/g, ''));
 
   function navigation(doc) {
+    // Fremont also uses a plain container shared by Dashboard and the submenu buttons.
+    const home = [...doc.querySelectorAll('a[href$="Default.aspx" i]')].find(a => /^dashboard$/i.test(menuTitle(a)));
+    const sidebar = home?.closest(':has(a[href^="javascript:void(0)" i])');
+    const candidates = new Set(doc.querySelectorAll(`:is(${menu}) a[href]`));
+    if (sidebar && !sidebar.querySelector('#AeriesFullPageContent, .classesSection, main'))
+      sidebar.querySelectorAll('a[href]').forEach(a => candidates.add(a));
     const links = [];
-    for (const link of doc.querySelectorAll(`:is(${menu}) a[href]`)) {
+    for (const link of candidates) {
       if (link.closest('#AeriesFullPageContent, .classesSection') ||
-          link.hasAttribute('download') ||
+          link.hasAttribute('download') || /^(#|$)/.test(link.getAttribute('href').trim()) ||
           link.closest(unavailable) || !link.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      const title = clean(link.innerText || link.getAttribute('aria-label'));
+      const title = menuTitle(link);
       if (!title) continue;
       // Some Aeries sidebar headings open their submenu via the original click handler.
       const section = /^javascript:void\(0\);?$/i.test(link.getAttribute('href')) &&
@@ -226,7 +233,7 @@ const AeriesReader = (() => {
           /\/(?:log(?:in|out)|signout)/i.test(link.pathname))) continue;
       links.push({ title, url: section ? null : link.href, link });
     }
-    return links;
+    return links.filter(item => item.url || !links.some(page => page.url && same(page.title, item.title)));
   }
 
   return { navigation, summary, detail, course, matchOption, find, schoolYear };

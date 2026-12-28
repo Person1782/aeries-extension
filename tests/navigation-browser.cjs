@@ -155,6 +155,37 @@ const { launch, base } = require('./navigation-fixture.cjs');
     await typed('attendance');
     await press('Enter');
     assert.deepEqual(await page.evaluate(() => opened), ['javascript:void(0);']);
+
+    // Fremont's sidebar can be plain containers, with icons embedded in the labels.
+    await page.evaluate(() => {
+      const sidebar = document.createElement('div');
+      sidebar.innerHTML = `<a href="Default.aspx">Dashboard</a>
+        <a href="javascript:void(0);">Attendance </a>
+        <a href="javascript:void(0);">Medical </a>
+        <a href="javascript:void(0);">Grades </a>
+        <div hidden><a href="#"> Grades</a><a href="Grades.aspx">Grades</a>
+          <a href="Transcripts.aspx">Transcripts</a></div>`;
+      sidebar.onclick = document.querySelector('nav').onclick;
+      document.querySelector('nav').replaceWith(sidebar);
+    });
+    await typed('dashboard');
+    assert.equal(await first(), 'Dashboard');
+    await typed('attendnce');
+    assert.equal(await first(), 'Attendance');
+    await typed('doctor');
+    assert.equal(await first(), 'Medical');
+    await typed('excluded');
+    assert.equal(await options.count(), 0);
+    await typed('transcripts');
+    assert.equal(await options.count(), 0);
+    await page.evaluate(() => document.querySelector('a[href="Transcripts.aspx"]').parentElement.hidden = false);
+    assert.equal(await first(), 'Transcripts');
+    await typed('grades');
+    assert.equal(await options.filter({ hasText: /^Grades/ }).count(), 1);
+    await press('Enter');
+    assert.equal(await page.evaluate(() => opened.at(-1)), 'Grades.aspx');
+    console.log('Fremont sidebar, section icons, semantic search and nested links OK');
+
     await page.goto(base + 'Other.aspx');
     assert.equal(await input.count(), 0);
     assert.deepEqual(requests, ['GradebookSummary', 'Dashboard', 'Dashboard', 'Other'].map(name => base + name + '.aspx'));

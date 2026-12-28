@@ -14,7 +14,8 @@ const pages = index(names.map(name => ({ title: name, url: '/' + name })));
 test('real quantized vectors retrieve pages without any spelling match', () => {
   for (const [query, expected] of [
     ['vaccines', 'immunizations'], ['telephone', 'contacts'], ['doctor', 'medical'],
-    ['donate time', 'service hours'],
+    ['donate time', 'service hours'], ['clubs', 'activities and awards'],
+    ['university application', 'college entrance requirements'],
   ]) {
     assert.deepEqual(search(pages, query), [], query);
     assert.equal(rank(query, names)[0], expected, query);
