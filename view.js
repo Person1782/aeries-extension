@@ -199,7 +199,7 @@ const GradeView = (() => {
       const key = gi + ':' + ri,
         g = current().groups[gi],
         base = book.groups[gi]?.rows[ri];
-      const edited = draft && changed(r, base);
+      const edited = draft && (r.derived === 'impact' || changed(r, base));
       const impact =
         warning || (!edited && r.score === null)
           ? null
@@ -226,12 +226,13 @@ const GradeView = (() => {
       const error = numberError('score:' + key, fields.get('score:' + key)) ||
         numberError('max:' + key, fields.get('max:' + key)) || (needsMax ? 'Enter the maximum score' : '');
       const score = draft
-        ? `<div class="score-box"><span>${numberField('score:' + key, r.score, r.name + ' earned')} / ${numberField('max:' + key, r.max, r.name + ' possible', needsMax)}</span>
+        ? `<div class="score-box"><span>${numberField('score:' + key, r.derived ? round(r.score) : r.score, r.name + ' earned')} / ${numberField('max:' + key, r.max, r.name + ' possible', needsMax)}</span>
           ${!edited && !error ? '' : base
             ? button('undo:' + key, icon('undo'), 'link', 'Undo edit', base.score === null ? 'Undo edit · Previously ungraded' : 'Undo edit · Restore ' + points(base))
             : button('remove:' + key, icon('close'), 'link', 'Remove assignment')}</div>${error ? `<small class="loss">${error}</small>` : ''}`
         : editable('score:' + key, num(r.score) + '/', r.name + ' earned') +
           editable('max:' + key, num(r.max), r.name + ' possible');
+      const rate = r.score === null ? '—' : r.max === 0 ? (r.score < 0 ? 'Penalty' : 'Extra') : pct(percent(r.score, r.max));
       const extra = expanded === key && [
         r.assigned ? 'Assigned ' + date(r.assigned) : '',
         r.due ? 'Due ' + date(r.due) : '',
@@ -245,8 +246,8 @@ const GradeView = (() => {
         ${title}${status ? `<small class="flag">${status}</small>` : ''}</div>
         <span class="due">${date(r.due)}</span><span class="done">${date(r.done)}</span>
         <div class="points">${score}${r.factor && r.factor !== 1 ? `<small>×${num(r.factor)}</small>` : ''}</div>
-        <b class="percent">${r.score === null ? '—' : r.max === 0 ? (r.score < 0 ? 'Penalty' : 'Extra') : pct(percent(r.score, r.max))}</b>
-        <div class="impact">${effect}</div></div>
+        ${button('percent:' + key, rate, 'percent editable', r.name + ' percent', 'Edit assignment %')}
+        ${button('impact:' + key, effect, 'impact editable', r.name + ' impact', 'Change the projected grade by this %')}</div>
         ${expanded === key ? `<div class="row-details">${e(extra.join(' · ') || 'No additional notes.')} ${impact !== null ? `<b>Grade impact ${effect}</b>` : ''}</div>` : ''}`;
     }
 
@@ -320,6 +321,8 @@ const GradeView = (() => {
       const x = day => days ? 52 + 378 * day / days : 241;
       const y = value => 166 - 150 * (value - min) / (max - min);
       const xy = pts.map(p => [x((Date.parse(p.date) - start) / 86400000), y(p.value)]);
+      // Each date owns the strip halfway to its neighbors, regardless of grade.
+      const edges = [46, ...xy.slice(1).map(([cx], i) => (xy[i][0] + cx) / 2), 436];
       const ticks = Math.min(days, 3);
       let axes = '';
       for (let i = 0; i <= (max - min) / step; i++) {
@@ -337,7 +340,10 @@ const GradeView = (() => {
         <svg class="chart" viewBox="-12 0 472 204" aria-label="Estimated grade percentage by due date">
           ${axes}<path d="M52 16V166H430" stroke="var(--muted)" fill="none"/>
           <polyline points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-          ${xy.map(([cx, cy], i) => `<circle cx="${cx}" cy="${cy}" r="3.5" tabindex="0" data-point="${i}" fill="currentColor"><title>${date(pts[i].date)} · ${pct(pts[i].value)}</title></circle>`).join('')}</svg>
+          ${xy.map(([cx, cy], i) => `<g data-point="${i}">
+            <circle cx="${cx}" cy="${cy}" r="3.5" tabindex="0" aria-labelledby="point${i}" fill="currentColor" pointer-events="none"/>
+            <rect x="${edges[i]}" width="${edges[i + 1] - edges[i]}" height="204" fill="transparent"/>
+          </g>`).join('')}</svg>
         <div class="history-list">${pts
           .map((p, i) => {
             const names = book.groups
@@ -379,9 +385,9 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.12</small>`;
+          </details><small>Aeries Enhanced 0.1.13</small>`;
       }
-      return `<dialog><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
+      return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
 
     // Most keystrokes only change one row, the totals and the other rows' impacts.
@@ -438,7 +444,7 @@ const GradeView = (() => {
         root.querySelector(`[data-action="${modal}"]`)?.focus({ preventScroll: true });
         if (modal === 'history') {
           dialog.addEventListener('focusin', highlightPoint);
-          dialog.onmouseover = highlightPoint;
+          dialog.onpointerover = highlightPoint;
         }
         dialog.showModal();
         dialog.oncancel = () => {
@@ -603,6 +609,7 @@ const GradeView = (() => {
         case 'expand': {
           const r = group.rows[ri];
           expanded = expanded === a + ':' + b ? '' : a + ':' + b;
+          if (draft) focus = 'score:' + gi + ':' + ri;
           if (isNew(r)) {
             markRead(r.key);
             if (filter === 'new') filter = 'all';
@@ -612,7 +619,7 @@ const GradeView = (() => {
       }
       render();
       if (focus) {
-        const input = get(focus);
+        const input = editField(focus);
         if (!input) return get('filter')?.focus(); // Undo can remove a row from Missing.
         input.focus({ preventScroll: true });
         input.select();
@@ -627,16 +634,39 @@ const GradeView = (() => {
     }
 
     function highlightPoint(ev) {
-      const id = ev.target.dataset.point;
-      if (id == null) return;
-      root.querySelector('.history-list .highlight')?.classList.remove('highlight');
-      const item = get('point' + id);
+      const point = ev.target.closest('[data-point]');
+      if (!point) return;
+      ev.currentTarget.querySelectorAll('.highlight').forEach(el => el.classList.remove('highlight'));
+      point.classList.add('highlight');
+      const item = get('point' + point.dataset.point);
       item.classList.add('highlight');
       item.scrollIntoView({ block: 'nearest', container: 'nearest' });
     }
+    // Only create a percentage input while it's being edited.
+    function editField(id, raw) {
+      const field = id.split(':')[0];
+      if (field !== 'percent' && field !== 'impact') return get(id);
+      const cell = root.querySelector(`button[data-action="${id}"]`);
+      const input = document.createElement('input');
+      input.id = id;
+      input.className = 'number ' + field;
+      input.autocomplete = 'off';
+      input.ariaLabel = cell.ariaLabel;
+      input.value = raw ?? cell.textContent.replace(/[^0-9.\-]/g, '');
+      cell.replaceWith(input);
+      input.onblur = () => {
+        input.closest('.line')?.querySelector('.rate-error')?.remove();
+        input.replaceWith(cell);
+      };
+      return input;
+    }
     root.onclick = ev => {
       const btn = ev.target.closest('button[data-action]');
-      if (btn) action(btn);
+      if (draft && btn?.matches('.editable')) return editField(btn.dataset.action).select();
+      if (btn) return action(btn);
+      if (ev.target.matches('input') || window.getSelection()?.toString()) return;
+      const score = ev.target.closest('.line:not(.headings)')?.querySelector('[data-action^="score:"], input[id^="score:"]');
+      if (score) draft ? score.select() : action(score);
     };
     root.onkeydown = ev => {
       const t = ev.target;
@@ -644,10 +674,12 @@ const GradeView = (() => {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
       if (!step) return;
       const vertical = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+      const prefix = t.id.split(':')[0] + ':';
       const inputs = vertical
-        ? root.querySelectorAll(`input[id^="${t.id.split(':')[0]}:"]`)
-        : t.parentNode.querySelectorAll('input.number');
-      const next = inputs[Array.from(inputs).indexOf(t) + step];
+        ? [...root.querySelectorAll(`input[id^="${prefix}"], button[data-action^="${prefix}"]`)]
+        : [...(t.closest('.line') || t.parentNode).querySelectorAll('input.number, .editable')].filter(el => el.offsetWidth);
+      const target = inputs[inputs.indexOf(t) + step];
+      const next = target?.dataset.action ? editField(target.dataset.action) : target;
       if (!next) return;
       ev.preventDefault();
       next.select();
@@ -695,7 +727,9 @@ const GradeView = (() => {
       const t = ev.target;
       if (t.tagName !== 'INPUT' || t.type !== 'text') return;
       const [field, a, b] = t.id.split(':');
-      const raw = earnedField(t.id) ? t.value.replace('−', '-') : t.value;
+      const derived = field === 'percent' || field === 'impact';
+      const raw = derived ? t.value.trim().replace('−', '-').replace(/%$/, '').trim()
+        : earnedField(t.id) ? t.value.replace('−', '-') : t.value;
       const pos = t.selectionStart;
       if (field === 'search') {
         search = raw;
@@ -704,7 +738,31 @@ const GradeView = (() => {
         const g = draft.groups[a],
           row = g.rows[b],
           base = book.groups[a]?.rows[b];
-        if (field === 'rowname') row.name = raw;
+        if (derived) {
+          const fail = message => {
+            t.setAttribute('aria-invalid', 'true');
+            const line = t.closest('.line');
+            let error = line.querySelector('.rate-error');
+            if (!error) {
+              error = document.createElement('small');
+              error.className = 'loss rate-error';
+              error.setAttribute('role', 'alert');
+              line.querySelector('.points').append(error);
+            }
+            error.textContent = message;
+          };
+          if (raw && /^[+-]?\.?$/.test(raw)) return; // Still typing a sign or decimal.
+          if (raw && !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw)) return fail('Enter a number');
+          if (raw && (row.max === null || (field === 'percent' && !row.max))) return fail('Enter a positive maximum score');
+          if (raw && field === 'impact' && validation()) return fail('Resolve the grade warning first');
+          const score = !raw ? base?.score ?? null : field === 'percent' ? Number(raw) * row.max / 100
+            : GradeMath.scoreForImpact(draft, +a, +b, base, Number(raw));
+          if (raw && (!Number.isFinite(score) || Math.abs(score) > 100000)) return fail('No score gives this result');
+          fields.delete('score:' + a + ':' + b);
+          row.score = score;
+          row.derived = raw && field;
+          row.excluded = raw ? false : base?.excluded;
+        } else if (field === 'rowname') row.name = raw;
         else if (field === 'groupname') g.name = raw;
         else {
           const value = raw && !numberError(t.id, raw) ? Number(raw) : null;
@@ -714,6 +772,7 @@ const GradeView = (() => {
           if (field === 'offsetEarned') g.offset.earned = value ?? book.groups[a].offset.earned;
           if (field === 'offsetMax') g.offset.possible = value ?? book.groups[a].offset.possible;
           if (field === 'score' || field === 'max') {
+            if (field === 'score') row.derived = '';
             row[field] = raw === '' ? (base?.[field] ?? null) : value;
             if (field === 'score')
               row.excluded = raw === '' ? base?.excluded : !!base?.excluded && value === null;
@@ -721,7 +780,7 @@ const GradeView = (() => {
         }
       } else return;
       render(draft?.groups[a]?.rows[b]);
-      const next = get(t.id);
+      const next = editField(t.id, raw);
       // Leave room to type a replacement until the user leaves a cleared field.
       if (raw === '' && next?.value) {
         next.value = '';

@@ -555,7 +555,16 @@
 }
 .line .impact {
   text-align: right;
+  justify-content: flex-end;
   font-size: 0.9em;
+}
+.line:not(.headings) {
+  cursor: text;
+}
+.ae input.number:is(.percent, .impact) {
+  width: 100%;
+  text-align: right;
+  color: var(--blue);
 }
 .line .percent,
 .line .impact,
@@ -781,7 +790,7 @@
 .chart line {
   stroke: var(--line);
 }
-.chart circle:is(:hover, :focus) {
+.chart .highlight circle {
   stroke: var(--solid);
   stroke-width: 2;
   r: 6px;
@@ -847,7 +856,7 @@
   }
 }
 @container gradebook (max-width: 770px) {
-  .impact,
+  .ae .line .impact,
   .ae .line .due,
   .demo {
     display: none;

@@ -1,10 +1,42 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { calculate, impact, prepare, parseRule, history, round, letter } = require('../grades.js');
+const { calculate, impact, scoreForImpact, prepare, parseRule, history, round, letter } = require('../grades.js');
 const row = (score, max = 100, factor = 1) => ({ score, max, factor });
 const group = (weight, ...rows) => ({ name: 'Tests', weight, rows });
 const book = (...groups) => ({ weighted: true, groups });
 const grade = b => calculate(b).percent;
+
+test('editing impact keeps other edits, weights, multipliers and the original row intact', () => {
+  const original = row(8, 10, 2);
+  const b = book(group(40, row(3, 10, 2), row(12, 20)), group(60, row(75)));
+  const copy = structuredClone(b);
+  assert.equal(scoreForImpact(b, 0, 0, original, 1), 8.5);
+  assert.equal(scoreForImpact(b, 0, 0, original, -18), -1);
+  assert.deepEqual(b, copy);
+  b.weighted = false;
+  b.groups[0].rows[0] = row(null, 0);
+  assert.equal(scoreForImpact(b, 0, 0, null, -1), -1.2);
+  assert.equal(scoreForImpact(book(group(100, row(null))), 0, 0, null, 1), null);
+  assert.equal(scoreForImpact(book(group(0, row(0)), group(100, row(85))), 0, 0, null, 1), null);
+});
+
+test('impact targets survive a change in the dropped or replacement score', () => {
+  for (const replace of ['nothing', 'best score', 'average score']) {
+    for (const lostPoints of [true, false]) {
+      const b = book(group(100, row(8, 10), row(18, 20), row(null, 20)));
+      b.groups[0].rule = { replace, lostPoints, count: 1 };
+      const edited = b.groups[0].rows[2];
+      for (const score of [-1, 17, 25]) {
+        edited.score = score;
+        const target = impact(b, 0, 2);
+        edited.score = 20;
+        edited.score = scoreForImpact(b, 0, 2, null, target);
+        assert.notEqual(edited.score, null);
+        assert.equal(impact(b, 0, 2), target);
+      }
+    }
+  }
+});
 
 test('projected letters follow the displayed percentage and never turn a blank into an F', () => {
   assert.deepEqual([null, -5, 59.99, 60, 63, 67, 70, 73, 77, 80, 83, 87, 89.99, 90, 92.995, 105].map(v => letter(v)),

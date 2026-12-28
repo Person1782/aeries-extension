@@ -35,17 +35,18 @@ const GradeMath = (() => {
     };
   }
 
+  const regularScore = r => r.score !== null && r.max > 0 && !r.excluded;
+  const ratio = r => r.score / r.max;
+  const rank = (r, rule) => rule.lostPoints ? (r.score - r.max) * (r.factor ?? 1) : ratio(r);
   function total(group, affected) {
     const rule = group.rule;
-    const regular = rule && group.rows.filter(r => r.score !== null && r.max > 0 && !r.excluded);
+    const regular = rule && group.rows.filter(regularScore);
     let low = [],
       replacement = null;
     if (rule && regular.length) {
-      const ratio = r => r.score / r.max;
-      const rank = r => (rule.lostPoints ? (r.score - r.max) * (r.factor ?? 1) : ratio(r));
       low = affected ?? regular
         .slice()
-        .sort((a, b) => rank(a) - rank(b))
+        .sort((a, b) => rank(a, rule) - rank(b, rule))
         .slice(0, rule.count);
       if (rule.replace === 'best score') replacement = Math.max(...regular.map(ratio));
       if (rule.replace === 'average score')
@@ -148,16 +149,57 @@ const GradeMath = (() => {
     return '';
   }
 
-  // Compare with the same scenario minus one edit, keeping all other scores fixed.
-  function impact(book, gi, ri, original, calc = calculate(book)) {
+  function gradeWithRow(book, gi, ri, original, calc) {
     const group = book.groups[gi], groups = calc.groups.slice(), rows = group.rows.slice();
     // Removing a non-dropped score leaves the lowest scores in place.
     const low = groups[gi].affected;
     const rerank = original || low.includes(rows[ri]);
     rows[ri] = original ?? { score: null };
     groups[gi] = total({ ...group, rows }, rerank ? undefined : low);
-    const before = calculate(book, groups).percent;
+    return calculate(book, groups).percent;
+  }
+
+  // Compare with the same scenario minus one edit, keeping all other scores fixed.
+  function impact(book, gi, ri, original, calc = calculate(book)) {
+    const before = gradeWithRow(book, gi, ri, original, calc);
     return before === null || calc.percent === null ? null : round(calc.percent - before);
+  }
+
+  function scoreForImpact(book, gi, ri, original, target) {
+    const { rows, rule } = book.groups[gi], row = rows[ri];
+    const calc = calculate(book);
+    const before = gradeWithRow(book, gi, ri, original, calc);
+    if (before === null || row.max === null || row.factor === 0) return null;
+    const grade = score => gradeWithRow(book, gi, ri, { ...row, score, excluded: false }, calc);
+    const matches = score => {
+      const after = grade(score);
+      return after !== null && round(after - before) === round(target);
+    };
+    if (target === 0 && matches(original?.score ?? 0)) return original?.score ?? 0;
+    // The grade is linear between changes to the dropped or best score.
+    const cuts = [-100000, 100000];
+    if (rule && row.max > 0) {
+      const others = rows.filter(r => r !== row && regularScore(r));
+      const cutoff = others.map(r => rank(r, rule)).sort((a, b) => a - b)[rule.count - 1];
+      const drop = rule.lostPoints ? row.max + cutoff / (row.factor ?? 1) : row.max * cutoff;
+      const best = rule.replace === 'best score' && Math.max(...others.map(ratio)) * row.max;
+      for (const cut of [drop, best]) if (Number.isFinite(cut) && Math.abs(cut) < 100000) cuts.push(cut);
+      cuts.sort((a, b) => a - b);
+    }
+    for (let i = 1; i < cuts.length; i++) {
+      const lo = cuts[i - 1], hi = cuts[i], mid = (lo + hi) / 2;
+      if (lo === hi) continue;
+      const x = (lo + mid) / 2, y = (mid + hi) / 2;
+      const a = grade(x), b = grade(y);
+      if (a === null || b === null) continue;
+      // On a flat segment use a valid score just inside the cutoff to avoid a tie.
+      const margin = Math.min(0.01, (hi - lo) / 2);
+      const score = a === b ? Math.max(lo + margin, Math.min(hi - margin, row.score ?? 0))
+        : x + (before + target - a) * (y - x) / (b - a);
+      const candidate = Math.max(lo, Math.min(hi, Number(score.toFixed(8))));
+      if (matches(candidate)) return candidate;
+    }
+    return null;
   }
 
   // A reconstruction by due date, not a record of when the teacher posted marks.
@@ -187,6 +229,7 @@ const GradeMath = (() => {
     calculate,
     prepare,
     impact,
+    scoreForImpact,
     history,
   };
 })();
