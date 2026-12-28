@@ -414,7 +414,9 @@ function detail(changed = false) {
       const box = await pinned.boundingBox();
       assert.ok(Math.abs(box.y) < 1 && box.x + box.width <= width);
       assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth));
-      assert.ok(await p.locator('.big.blue').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20));
+      const [actual, projected] = await pinned.locator('.big').evaluateAll(grades =>
+        grades.map(el => parseFloat(getComputedStyle(el).fontSize)));
+      assert.ok(actual < projected && projected >= 20);
       await finalScore.fill('');
     }
     await p.setViewportSize({ width: 1366, height: 768 });

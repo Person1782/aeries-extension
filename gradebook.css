@@ -427,6 +427,7 @@
 }
 .numbers {
   display: flex;
+  align-items: flex-end;
   gap: clamp(12px, 2.4cqw, 32px);
   text-align: right;
   white-space: nowrap;
@@ -440,6 +441,9 @@
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.035em;
+}
+.editing .numbers > :first-child .big {
+  font-size: clamp(17px, 1.9cqw, 24px);
 }
 .big .mark {
   font: inherit;
