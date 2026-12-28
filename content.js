@@ -161,7 +161,6 @@
       const environment = {
         prefs,
         ...saved,
-        version: chrome.runtime.getManifest().version,
         book,
         classes: list,
         dashboard,
@@ -176,8 +175,6 @@
           switchTo(select, select.options[i]);
         },
         retry: dashboard || detail ? refresh : () => location.reload(),
-        download: () => GradeFiles.download(book),
-        importFile: file => GradeFiles.preview(file, root, refresh),
       };
       shadow.replaceChildren(root, original);
       syncColors = GradeView.mount(root, environment);

@@ -11,7 +11,7 @@
         "https://fremontusd.aeries.net/student/GradebookSummary.aspx*",
         "https://fremontusd.aeries.net/student/GradebookDetails.aspx*"
       ],
-      "js": ["grades.js", "reader.js", "tracking.js", "files.js", "colors.js", "view.js", "content.js"],
+      "js": ["grades.js", "reader.js", "tracking.js", "colors.js", "view.js", "content.js"],
       "run_at": "document_end"
     }
   ],

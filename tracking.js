@@ -8,17 +8,11 @@ const GradeTracking = (() => {
     zeros: false,
     original: false,
     remember: true,
-    developer: false,
   };
   const local = globalThis.chrome?.storage?.local;
   const prefix = 'aeries:';
   const prefs = async () => ({ ...defaults, ...(await local?.get('preferences'))?.preferences });
   const savePrefs = preferences => local?.set({ preferences });
-  async function clear() {
-    if (!local) return;
-    const keys = Object.keys(await local.get(null)).filter(key => key.startsWith(prefix));
-    await local.remove(keys);
-  }
   async function hash(parts) {
     const data = new TextEncoder().encode(JSON.stringify(parts));
     const result = await crypto.subtle.digest('SHA-256', data);
@@ -123,5 +117,5 @@ const GradeTracking = (() => {
       : local.remove(orderKey));
     return { colors, order, saveOrder };
   }
-  return { defaults, prefs, savePrefs, clear, observe, load, saveColor };
+  return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

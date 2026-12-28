@@ -458,19 +458,10 @@ const GradeView = (() => {
         body = history();
       } else {
         title = 'Settings';
-        const checkbox = (id, label) =>
-          `<label class="check"><input type="checkbox" id="${id}" ${prefs[id] ? 'checked' : ''}>${label}</label>`;
         body = `<label>Appearance <select id="theme">${['light', 'dark', 'system'].map(t => option(t, t, prefs.theme === t)).join('')}</select></label>
           <div id="colors"></div>
-          ${!book && order.some((v, i) => v !== i) ? button('reset-order', 'Reset class order', 'link') : ''}
-          ${checkbox('zeros', 'Include zeros in the missing filter')}
-          ${checkbox('remember', 'Remember grades and new work on this browser')}
-          <small>Updates when you open a class. No cross-device sync. Clearing local data also turns off tracking.</small>
-          ${env.demo ? '' : `<p>${button('clear', 'Clear local grade data', 'link')}</p>`}
-          <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
-          ${checkbox('developer', 'Developer tools')}
-          ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced${env.version ? ' ' + e(env.version) : ''}</small>`;
+          <label class="check"><input type="checkbox" id="zeros" ${prefs.zeros ? 'checked' : ''}>Include zeros in the missing filter</label>
+          ${!book && order.some((v, i) => v !== i) ? button('reset-order', 'Reset class order', 'link') : ''}`;
       }
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -627,26 +618,6 @@ const GradeView = (() => {
           saveOrder(true);
           modal = '';
           break;
-        case 'clear':
-          if (
-            !env.demo &&
-            confirm('Clear saved grades and read status for this extension on this browser?')
-          ) {
-            prefs.remember = false;
-            GradeTracking.savePrefs(prefs)
-              .then(GradeTracking.clear)
-              .then(env.retry)
-              .catch(() => {
-                modal = '';
-                message = 'Failed to clear local data. Please try again.';
-                render();
-              });
-          }
-          return;
-        case 'download':
-          return env.download();
-        case 'import':
-          return get('load').click();
         case 'new':
           filter = filter === 'new' ? 'all' : 'new';
           folded.clear();
@@ -802,9 +773,6 @@ const GradeView = (() => {
     root.onchange = ev => {
       const t = ev.target;
       switch (t.id) {
-        case 'load':
-          if (t.files[0]) env.importFile(t.files[0]);
-          return;
         case 'course':
           return env.switchCourse(+t.value);
         case 'term':
@@ -816,19 +784,7 @@ const GradeView = (() => {
           break;
         case 'theme':
         case 'zeros':
-        case 'remember':
-        case 'developer':
           prefs[t.id] = t.type === 'checkbox' ? t.checked : t.value;
-          if (t.id === 'remember' && !env.demo) {
-            GradeTracking.savePrefs(prefs)
-              .then(env.retry)
-              .catch(() => {
-                modal = '';
-                message = 'Unable to save preferences.';
-                render();
-              });
-            return;
-          }
           saveSettings();
           break;
         default:

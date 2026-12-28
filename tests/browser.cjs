@@ -309,9 +309,8 @@ function detail(changed = false) {
     await click('Gold');
     assert.equal(await p.locator('#scheme').inputValue(), 'class');
     await p.getByLabel('Appearance').selectOption('light');
-    await p.getByLabel('Remember grades', { exact: false }).click();
-    await p.locator('dialog').waitFor({ state: 'detached' });
-    await p.locator('.big').waitFor();
+    assert.doesNotMatch(await text('dialog'), /Remember grades|No cross-device sync|Clear local|Advanced settings|Aeries Enhanced/i);
+    await click('Close');
     assert.equal(await accent(overview), '#dba414');
     assert.doesNotMatch(await text('.metrics'), /goal|pts to go/i);
     const rule = 'Drop the Lowest 1 Scores in Essays According To % Score and Replace with Nothing.';
@@ -665,21 +664,10 @@ function detail(changed = false) {
     assert.equal(await p.locator('.rowname').count(), 1);
     assert.match(await text('.flag'), /Missing/);
     await click('Settings');
-    assert.ok(await p.getByLabel('Developer tools').isHidden());
-    await p.getByText('Advanced settings').click();
-    await p.getByLabel('Developer tools').click();
-    const ready = p.waitForEvent('download');
-    await click('Export test data');
-    const data = require('node:fs').readFileSync(await (await ready).path(), 'utf8');
-    assert.doesNotMatch(data, /Wong|Practice set|Chemistry Lab/);
-    await p
-      .locator('#load')
-      .setInputFiles({ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(data) });
-    await p.getByRole('heading', { name: 'Test file' }).waitFor();
-    assert.match(await text('.big'), /93%/);
-    await click('All classes');
-    assert.match(await text('h1'), /Chemistry Lab/);
-    console.log('Rule labels, missing work, redaction, local import and return OK');
+    assert.equal(await p.locator('dialog input[type=checkbox]').count(), 1);
+    assert.ok(await p.locator('#zeros').isVisible());
+    await click('Close');
+    console.log('Rule labels, missing work and compact settings OK');
     assert.deepEqual(errors, []);
     console.log('Responsive widths and browser errors OK');
   } finally {

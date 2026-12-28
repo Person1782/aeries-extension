@@ -146,8 +146,6 @@
       open: show,
       back: () => show(undefined, 'all', !book),
       switchCourse: j => show(j),
-      download: () => GradeFiles.download(book),
-      importFile: file => GradeFiles.preview(file, root, () => show(i)),
     });
   }
   show(location.hash === '#classes' ? undefined : 0);

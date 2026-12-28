@@ -849,15 +849,6 @@
 .history-list small {
   overflow-wrap: anywhere;
 }
-.advanced {
-  font-size: 14px;
-  margin: 0 0 8px;
-  color: var(--muted);
-}
-.advanced summary {
-  color: var(--blue);
-  cursor: pointer;
-}
 .score small {
   letter-spacing: 0;
 }
