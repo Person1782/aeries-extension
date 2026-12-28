@@ -54,10 +54,11 @@ const GradeView = (() => {
     const { prefs, book, track } = env;
     const colors = GradeColors.bind(root, env, saveSettings);
     const issue = book ? GradeMath.prepare(book) : '';
-    if (!issue) book?.groups.forEach((g, i) => {
-      if (g.rule?.aeriesCount != null && env.drops?.[i]?.useAeries) g.rule.count = g.rule.aeriesCount;
+    if (!issue) book?.groups.forEach(({ rule }) => {
+      if (rule?.aeriesCount != null) rule.count = rule.aeriesCount;
     });
-    let original = book && calculate(book);
+    const unknownDrops = book?.groups.some(g => g.rule?.differs && g.rule.aeriesCount == null);
+    const original = book && calculate(book);
     const baseline = book?.groups.some(g => g.rule?.differs) ? book.percent : original?.percent;
     let draft,
       search = '',
@@ -206,12 +207,12 @@ const GradeView = (() => {
         base = book.groups[gi]?.rows[ri];
       const edited = draft && (r.derived === 'impact' || changed(r, base));
       const impact =
-        warning || (!edited && r.score === null)
+        warning || (!draft && unknownDrops) || (!edited && r.score === null)
           ? null
           : GradeMath.impact(current(), gi, ri, edited ? base : null, calc);
       const effect = impact === null ? '—' : delta(impact);
       if (impactOnly) return effect;
-      const affected = calc.groups[gi].affected.includes(r);
+      const affected = (draft || !g.rule?.differs || g.rule.aeriesCount != null) && calc.groups[gi].affected.includes(r);
       const status =
         !warning && affected
           ? g.rule.replace === 'nothing'
@@ -294,7 +295,7 @@ const GradeView = (() => {
         if (y == null || y === '') return -1;
         return direction * (typeof x === 'string' ? x.localeCompare(y) : x - y);
       });
-      const ruleCount = g.rules?.length;
+      const ruleCount = draft && g.rules?.length;
       const columns = [
         ['name', 'Assignment'],
         ['due', 'Due'],
@@ -312,7 +313,7 @@ const GradeView = (() => {
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
         <strong>${pct(show.percent)}</strong></div>
-        ${g.rule?.differs && !issue ? dropChoice(g, gi) : ''}
+        ${draft && g.rule?.differs && !issue ? dropChoice(g, gi) : ''}
         ${rules.has(gi) ? `<div class="info">${g.rules.map(e).join('<br>')}</div>` : ''}
         ${
           !isOpen
@@ -328,7 +329,8 @@ const GradeView = (() => {
 
     function history() {
       if (issue) return e(issue);
-      const pts = GradeMath.history(book).filter(p => Number.isFinite(Date.parse(p.date)) && Number.isFinite(p.value));
+      if (!draft && unknownDrops) return "Aeries totals don’t match the visible scores. Enter Edit to estimate history.";
+      const pts = GradeMath.history(book, current().groups).filter(p => Number.isFinite(Date.parse(p.date)) && Number.isFinite(p.value));
       if (!pts.length) return 'No dated scores yet.';
       const values = pts.map(p => p.value);
       const low = Math.min(...values), high = Math.max(...values);
@@ -479,7 +481,14 @@ const GradeView = (() => {
 
     const get = id => root.querySelector('#' + CSS.escape(id));
     const toggle = (set, k) => (set.has(k) ? set.delete(k) : set.add(k));
+    function startEdit() {
+      draft = structuredClone(book);
+      draft.groups.forEach(({ rule }, i) => {
+        if (rule?.aeriesCount != null && env.drops?.[i]?.useAeries === false) rule.count = rule.written.count;
+      });
+    }
     function reset() {
+      rules.clear();
       draft = null;
       fields.clear();
       expanded = '';
@@ -520,7 +529,7 @@ const GradeView = (() => {
       const direct = !draft && btn.matches('.editable, .add');
       const anchor = el => (name === 'weight' ? el.closest('.category') : el).getBoundingClientRect().top;
       const top = direct && anchor(btn);
-      if (direct) draft = structuredClone(book);
+      if (direct) startEdit();
       const group = current()?.groups[gi];
       let focus = direct ? key : null;
       message = '';
@@ -579,11 +588,11 @@ const GradeView = (() => {
           break;
         case 'edit':
           if (draft) reset();
-          else draft = structuredClone(book);
+          else startEdit();
           break;
         case 'reset':
           reset();
-          draft = structuredClone(book);
+          startEdit();
           break;
         case 'category':
           clearFilter();
@@ -621,11 +630,11 @@ const GradeView = (() => {
           break;
         case 'drops': {
           const useAeries = b === 'aeries';
-          const rule = book.groups[gi].rule;
+          const { rule } = group;
           rule.count = useAeries ? rule.aeriesCount : rule.written.count;
-          group.rule.count = rule.count;
-          original = calculate(book);
-          env.drops?.[gi]?.save?.(useAeries).catch(() => {
+          const choice = env.drops?.[gi];
+          if (choice) choice.useAeries = useAeries;
+          choice?.save?.(useAeries).catch(() => {
             message = 'Could not save this drop choice on this browser.';
             render();
           });

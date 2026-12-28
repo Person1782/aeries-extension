@@ -228,7 +228,7 @@ const GradeMath = (() => {
   }
 
   // A reconstruction by due date, not a record of when the teacher posted marks.
-  function history(book) {
+  function history(book, groupsForRules = book.groups) {
     const dates = new Set();
     for (const group of book.groups)
       for (const r of group.rows) {
@@ -237,8 +237,9 @@ const GradeMath = (() => {
     return [...dates]
       .sort()
       .map(date => {
-        const groups = book.groups.map(g => ({
+        const groups = book.groups.map((g, i) => ({
           ...g,
+          rule: groupsForRules[i].rule,
           offset: null,
           rows: g.rows.filter(r => r.due && r.due <= date),
         }));

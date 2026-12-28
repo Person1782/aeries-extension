@@ -100,8 +100,8 @@ const GradeTracking = (() => {
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
-        useAeries: data[key] === true,
-        save: key && (on => on ? local.set({ [key]: true }) : local.remove(key)),
+        useAeries: data[key] !== false,
+        save: key && (on => on ? local.remove(key) : local.set({ [key]: false })),
       }));
       return { colors, drops, track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
     }

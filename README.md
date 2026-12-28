@@ -41,7 +41,7 @@ Chrome local extension storage holds preferences, hashed identifiers, the latest
 
 The extension checks a weighted or total-points calculation against the published grade before showing projections. Differences outside visible rows are labeled and held constant unless edited. Unsupported combinations pause projections. The actual grade always comes from Aeries.
 
-If the written drops disagree with the published category total, choose how to project grades under that category. **Written rules** counts every listed rule by default. **Aeries** uses the smaller drop count that reproduces both earned and possible totals. This option appears only for a unique match. The count stays fixed as edited scores change which assignments drop. The extension remembers the choice locally for that student, class, term and category. Try it in the sample engineering class.
+The gradebook opens with Aeries totals. Enter **Edit** or click a score to see drop rules. When the written rules disagree with the published totals and a unique drop count matches both totals, you can switch between **Aeries** (default) and **Written rules** (counts every listed rule). The extension remembers your choice locally for that student, class, term and category in Edit only. **Done** returns to Aeries totals. Try it in the sample engineering class.
 
 Estimates can differ from the teacher's grade, especially with hidden settings or rounding. Unsupported layouts leave Aeries available. If a page looks incomplete, use **Original**, confirm the class and term, and refresh.
 

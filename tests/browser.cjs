@@ -278,18 +278,27 @@ function detail(changed = false) {
     const rule = 'Drop the Lowest 1 Scores in Essays According To % Score and Replace with Nothing.';
     const cards = [70, 100].map(score => `<div class="Card"><div class="TextHeading">Paper ${score}</div>
       <div class="TextSubSectionCategory">Essays</div><div class="RightSide">${score} / 100</div></div>`).join('');
-    await p.route('**/GradebookDetails.aspx?rules=2', route => route.fulfill({
+    await p.route('**/GradebookDetails.aspx?rules=*', route => route.fulfill({
       contentType: 'text/html',
       body: detail().replaceAll('<td>90</td><td>100</td><td>90%</td>', '<td>190</td><td>200</td><td>95%</td>')
-        .replace('<table>', `<div id="ctl00_MainContent_subGBS_gbkRules">Rule 1 - ${rule}<br>Rule 2 - ${rule}</div>${cards}<table>`),
-    }), { times: 2 });
+        .replace('<table>', `<div id="ctl00_MainContent_subGBS_gbkRules">Rule 1 - ${rule}<br>Rule 2 - ${rule}</div>${cards}<table>`)
+        .replaceAll('190</td><td>200', route.request().url().endsWith('unknown') ? '285</td><td>300' : '190</td><td>200'),
+    }), { times: 3 });
     await p.goto(base + 'GradebookDetails.aspx?rules=2');
+    const checkAeriesView = async () => {
+      assert.equal(await text('.subtotal'), '190/200');
+      assert.equal(await p.locator('.flag').count(), 1);
+      assert.doesNotMatch(await text('.ae'), /Written rules|Projection starts|2 rules|Rule 1 - Drop/i);
+    };
+    await checkAeriesView();
+    await click('Edit');
+    await p.getByRole('button', { name: 'Aeries', pressed: true }).waitFor();
     await click('2 rules');
     assert.match(await text('.ae'), /Rule 1 - Drop[\s\S]*Rule 2 - Drop/);
     assert.match(await text('.drop-choice'), /1 drop · 190\/200[\s\S]*2 drops · 100\/100/);
-    assert.equal(await p.locator('.flag').count(), 2);
-    await click('Edit');
     assert.match(await text('.big'), /95%/);
+    assert.match(await text('.big.blue'), /95%/);
+    await click('Written rules');
     assert.match(await text('.big.blue'), /100%/);
     await p.getByLabel('Paper 70 earned').fill('105');
     assert.match(await text('.big.blue'), /105%/);
@@ -306,14 +315,25 @@ function detail(changed = false) {
     await click('Reset all');
     assert.match(await text('.big.blue'), /95%/);
     assert.match(await text('.big'), /95%/);
-    await click('Done');
-    assert.equal(await text('.subtotal'), '190/200');
-    await p.reload();
-    await p.getByRole('button', { name: 'Aeries', pressed: true }).waitFor();
-    assert.equal(await p.locator('.flag').count(), 1);
     await click('Written rules');
+    await click('Done');
+    await checkAeriesView();
+    await p.reload();
+    await checkAeriesView();
+    await p.locator('[data-action="score:0:0"]').click();
+    await p.getByRole('button', { name: 'Written rules', pressed: true }).waitFor();
     assert.equal(await p.locator('.flag').count(), 2);
-    console.log('Numbered drops, projected grade and published grade OK');
+    await click('Done');
+    await checkAeriesView();
+    await p.goto(base + 'GradebookDetails.aspx?rules=unknown');
+    assert.equal(await text('.subtotal'), '285/300');
+    assert.equal(await p.locator('.flag').count(), 0);
+    assert.equal(await text('button.impact'), '—');
+    assert.doesNotMatch(await text('.ae'), /Written rules|2 rules/i);
+    await click('Edit');
+    assert.match(await text('.ae'), /No unique drop count matches/);
+    assert.equal(await p.locator('.drop-choice').count(), 0);
+    console.log('Aeries view, Edit-only drop choices and unknown drop counts OK');
     unsupported = true;
     await goto('GradebookDetails');
     await p.getByText(/grading method is not supported/).waitFor();
@@ -589,6 +609,7 @@ function detail(changed = false) {
     await click('View all grades');
     assert.match(await text('.ae h2'), /Gradebook/);
     await click('World History');
+    await click('Edit');
     await click('1 rule');
     assert.match(await text('.info'), /Drop the Lowest/);
     assert.match(await text('.flag'), /Dropped/);
