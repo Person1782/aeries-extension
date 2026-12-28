@@ -38,6 +38,15 @@ test('impact targets survive a change in the dropped or replacement score', () =
   }
 });
 
+test('a rounded impact at a best-score tie must match the forward calculation', () => {
+  const b = book(group(100, row(null, 20), row(24, 40), row(100)));
+  b.groups[0].rule = { count: 1, replace: 'best score' };
+  const edited = b.groups[0].rows[0];
+  edited.score = scoreForImpact(b, 0, 0, null, -5);
+  assert.ok(edited.score > 12);
+  assert.equal(impact(b, 0, 0), -5);
+});
+
 test('projected letters follow the displayed percentage and never turn a blank into an F', () => {
   assert.deepEqual([null, -5, 59.99, 60, 63, 67, 70, 73, 77, 80, 83, 87, 89.99, 90, 92.995, 105].map(v => letter(v)),
     ['', 'F', 'F', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'B+', 'A-', 'A', 'A']);

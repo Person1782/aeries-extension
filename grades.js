@@ -198,6 +198,11 @@ const GradeMath = (() => {
         : x + (before + target - a) * (y - x) / (b - a);
       const candidate = Math.max(lo, Math.min(hi, Number(score.toFixed(8))));
       if (matches(candidate)) return candidate;
+      // The cutoff itself may drop the other row, even for the same displayed %.
+      if (candidate === lo || candidate === hi) {
+        const inside = candidate + Math.sign(mid - candidate) * Math.min(margin, 1e-8);
+        if (matches(inside)) return inside;
+      }
     }
     return null;
   }
