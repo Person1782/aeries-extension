@@ -81,20 +81,14 @@ const GradeMath = (() => {
     return { groups, percent: percent(earned, possible) };
   }
 
-  // Repeated drop rules can describe one drop or two. Require a unique match
-  // against both published totals, and keep both original rules in the UI.
+  // Consecutive drops using the same ranking remove the next lowest scores.
   function resolveRule(group) {
     const rules = group.rules.map(parseRule);
+    if (rules.some(r => !r || r.category.toLowerCase() !== group.name.toLowerCase())) return null;
     const first = rules[0];
-    if (!first || first.category.toLowerCase() !== group.name.toLowerCase()) return null;
     if (rules.length === 1) return first;
-    if (rules.length !== 2 || first.replace !== 'nothing' || JSON.stringify(first) !== JSON.stringify(rules[1]))
-      return null;
-    const matches = [first.count, first.count * 2].filter(count => {
-      const result = total({ ...group, offset: null, rule: { ...first, count } });
-      return Math.abs(group.earned - result.earned) < 0.01 && Math.abs(group.possible - result.possible) < 0.01;
-    });
-    return matches.length === 1 ? { ...first, count: matches[0], inferred: true } : null;
+    if (rules.some(r => r.replace !== 'nothing' || r.lostPoints !== first.lostPoints)) return null;
+    return { ...first, count: rules.reduce((sum, r) => sum + r.count, 0) };
   }
 
   // Compare to Aeries *before* editing. Accept display rounding or truncation.
@@ -131,11 +125,13 @@ const GradeMath = (() => {
       const visible = total({ ...g, offset: null });
       const earned = round(g.earned - visible.earned),
         possible = round(g.possible - visible.possible);
-      if (
-        earned < -0.01 ||
-        possible < -0.01 ||
-        (g.rule && (Math.abs(earned) > 0.01 || Math.abs(possible) > 0.01))
-      ) {
+      const mismatch = Math.abs(earned) > 0.01 || Math.abs(possible) > 0.01;
+      if (g.rules?.length > 1 && mismatch) {
+        g.rule.differs = true;
+        g.offset = null;
+        continue;
+      }
+      if (earned < -0.01 || possible < -0.01 || (g.rule && mismatch)) {
         return 'The visible scores do not match the total for ' + g.name + '.';
       }
       g.offset =
@@ -143,7 +139,10 @@ const GradeMath = (() => {
           ? { earned: Math.max(0, earned), possible: Math.max(0, possible) }
           : null;
     }
-    const predicted = calculate(book).percent;
+    // Validate the published grade independently of the drops used for projections.
+    const predicted = calculate(book, book.groups.map(g => g.rule?.differs
+      ? { earned: g.earned, possible: g.possible, percent: percent(g.earned, g.possible) }
+      : total(g))).percent;
     if (predicted === null || Math.abs(predicted - book.percent) > 0.011)
       return 'The visible totals do not reproduce the Aeries grade.';
     return '';

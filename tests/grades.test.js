@@ -141,24 +141,43 @@ test('an unclear rule pauses predictions', () => {
   b.groups[0].rules = ['drop', 'drop'];
   assert.match(prepare(b), /rules/);
 });
-test('repeated drop rules need exactly one matching earned and possible total', () => {
+test('each numbered rule drops a distinct score, regardless of the published totals', () => {
   const text = 'Drop the Lowest 1 Scores in Tests According To % Score and Replace with Nothing.';
-  for (const count of [1, 2]) {
+  for (const [earned, possible, percent] of [[180, 200, 90], [100, 100, 100]]) {
     const g = {
       ...group(100, row(50), row(80), row(100)),
-      earned: count === 1 ? 180 : 100,
-      possible: count === 1 ? 200 : 100,
+      earned, possible, percent,
       rules: ['Rule 1 - ' + text, 'Rule 2 - ' + text],
     };
-    const b = { ...book(g), percent: count === 1 ? 90 : 100 };
+    const b = { ...book(g), percent };
     assert.equal(prepare(b), '');
-    assert.equal(g.rule.count, count);
-    assert.equal(g.rule.inferred, true);
-    // Removing a dropped row can move the rule to the next-lowest score.
-    assert.equal(impact(b, 0, 0), count === 1 ? -10 : null);
+    assert.equal(g.rule.count, 2);
+    assert.equal(!!g.rule.differs, percent !== 100);
+    assert.deepEqual(calculate(b).groups[0].affected, g.rows.slice(0, 2));
+    assert.equal(grade(b), 100);
+    assert.equal(b.percent, percent);
+    assert.equal(g.offset, null);
+    const original = g.rows[0];
+    g.rows[0] = row(105);
+    assert.deepEqual(calculate(b).groups[0].affected, g.rows.slice(1));
+    assert.equal(impact(b, 0, 0, original), 5);
+    assert.equal(scoreForImpact(b, 0, 0, original, 6), 106);
   }
-  const g = { ...group(100, row(50)), earned: 0, possible: 0, rules: [text, text] };
-  assert.match(prepare({ ...book(g), percent: 90 }), /rules/);
+});
+test('multiple drops skip blanks, excused work and extra credit, and keep validation intact', () => {
+  const text = 'Drop the Lowest 1 Scores in Tests According To % Score and Replace with Nothing.';
+  const g = { ...group(100, row(null), { ...row(0), excluded: true }, row(5, 0), row(30), row(80), row(90)),
+    earned: 175, possible: 200, rules: ['Rule 1 - ' + text, 'Rule 2 - ' + text] };
+  const b = { ...book(g), weighted: false, percent: 87.5 };
+  assert.equal(prepare(b), '');
+  assert.equal(grade(b), 95);
+  assert.deepEqual(calculate(b).groups[0].affected, g.rows.slice(3, 5));
+  b.percent = 60;
+  assert.match(prepare(b), /grade/);
+  g.rules[1] = text.replace('Nothing', 'Average Score');
+  assert.match(prepare(b), /rules/);
+  g.rules[1] = text.replace('% Score', 'Negative Weight');
+  assert.match(prepare(b), /rules/);
 });
 test('a category with contradictory points and percentage pauses predictions', () => {
   const g = { ...group(100, row(90)), earned: 90, possible: 100, percent: 89 };

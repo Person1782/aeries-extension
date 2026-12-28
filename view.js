@@ -54,6 +54,7 @@ const GradeView = (() => {
     const { prefs, book, track } = env;
     const issue = book ? GradeMath.prepare(book) : '';
     const original = book && calculate(book);
+    const baseline = book?.groups.some(g => g.rule?.differs) ? book.percent : original?.percent;
     let draft,
       search = '',
       filter = env.filter || 'all';
@@ -161,7 +162,7 @@ const GradeView = (() => {
         ? button('changes', delta(b.percent - track.last) + ' since last visit', 'muted')
         : track.changes.length ? button('changes', 'Score updates', 'link') : '';
       const projected = warning ? null : calc.percent;
-      const difference = projected == null ? 0 : round(projected - original.percent);
+      const difference = projected == null ? 0 : round(projected - baseline);
       const mark = GradeMath.letter(projected, b.mark, difference);
       return `<div class="overview${draft ? ' editing' : ''}">
         <div class="who">
@@ -293,7 +294,7 @@ const GradeView = (() => {
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
         <strong>${pct(show.percent)}</strong></div>
-        ${g.rule?.inferred ? `<div class="info">Aeries lists the same rule twice. Estimates use ${g.rule.count} dropped score${g.rule.count === 1 ? '' : 's'} to match both point totals.</div>` : ''}
+        ${g.rule?.differs && !issue ? `<div class="info">Aeries shows ${num(g.earned)}/${num(g.possible)}. With ${g.rule.count} drops, the projection starts at ${num(original.groups[gi].earned)}/${num(original.groups[gi].possible)}.</div>` : ''}
         ${rules.has(gi) ? `<div class="info">${g.rules.map(e).join('<br>')}</div>` : ''}
         ${
           !isOpen
@@ -385,7 +386,7 @@ const GradeView = (() => {
           <details class="advanced" ${prefs.developer ? 'open' : ''}><summary>Advanced settings</summary>
           ${checkbox('developer', 'Developer tools')}
           ${prefs.developer ? `<div class="toolbar">${book ? button('download', 'Export test data', 'subtle') : ''}${button('import', 'Preview test file', 'subtle')}<input hidden type="file" id="load" accept=".json"></div><small>Test files include scores, dates, categories and rule text. Review before sharing.</small>` : ''}
-          </details><small>Aeries Enhanced 0.1.13</small>`;
+          </details><small>Aeries Enhanced 0.1.14</small>`;
       }
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
@@ -671,7 +672,8 @@ const GradeView = (() => {
     root.onkeydown = ev => {
       const t = ev.target;
       if (!t.matches('input.number') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
+      const key = ev.key === 'Enter' && t.id.startsWith('max:') ? 'ArrowLeft' : ev.key;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[key];
       if (!step) return;
       const vertical = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
       const prefix = t.id.split(':')[0] + ':';

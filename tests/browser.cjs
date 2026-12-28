@@ -228,6 +228,28 @@ function detail(changed = false) {
     await p.locator('dialog').waitFor({ state: 'detached' });
     await p.locator('.big').waitFor();
     assert.doesNotMatch(await text('.metrics'), /goal|pts to go/i);
+    const rule = 'Drop the Lowest 1 Scores in Essays According To % Score and Replace with Nothing.';
+    const cards = [70, 100].map(score => `<div class="Card"><div class="TextHeading">Paper ${score}</div>
+      <div class="TextSubSectionCategory">Essays</div><div class="RightSide">${score} / 100</div></div>`).join('');
+    await p.route('**/GradebookDetails.aspx?rules=2', route => route.fulfill({
+      contentType: 'text/html',
+      body: detail().replaceAll('<td>90</td><td>100</td><td>90%</td>', '<td>190</td><td>200</td><td>95%</td>')
+        .replace('<table>', `<div id="ctl00_MainContent_subGBS_gbkRules">Rule 1 - ${rule}<br>Rule 2 - ${rule}</div>${cards}<table>`),
+    }), { times: 1 });
+    await p.goto(base + 'GradebookDetails.aspx?rules=2');
+    await click('2 rules');
+    assert.match(await text('.ae'), /Rule 1 - Drop[\s\S]*Rule 2 - Drop/);
+    assert.match(await text('.info'), /190\/200.*2 drops.*100\/100/);
+    assert.equal(await p.locator('.flag').count(), 2);
+    await click('Edit');
+    assert.match(await text('.big'), /95%/);
+    assert.match(await text('.big.blue'), /100%/);
+    await p.getByLabel('Paper 70 earned').fill('105');
+    assert.match(await text('.big.blue'), /105%/);
+    assert.match(await text('.big'), /95%/);
+    await click('Done');
+    assert.equal(await text('.subtotal'), '190/200');
+    console.log('Numbered drops, projected grade and published grade OK');
     unsupported = true;
     await goto('GradebookDetails');
     await p.getByText(/grading method is not supported/).waitFor();
@@ -327,9 +349,14 @@ function detail(changed = false) {
     await click('+ Assignment');
     assert.equal(await active(), 'max:0:10');
     await p.keyboard.type('50');
-    await p.keyboard.press('ArrowLeft');
+    await p.keyboard.press('Enter');
+    assert.equal(await active(), 'score:0:10');
     await p.keyboard.type('45');
     assert.equal(await text('.line.edited .percent'), '90%');
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('40');
+    assert.equal(await text('.line.edited .percent'), '80%');
     await click('Done');
     await p.locator('[data-action="weight:0"]').click();
     assert.equal(await active(), 'weight:0');
