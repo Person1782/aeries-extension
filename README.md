@@ -39,8 +39,8 @@ Hover over a volatility label or focus it with **Tab**. The highest current vola
 Volatility measures the share of a category held by one average-sized assignment. For 10 assignments worth 100 points together, the average is 10 points. That's 10% of the category. If the category is worth 25% of the class, its class impact is 2.5%. In a total-points class, the same 10 points are divided by the whole class's possible points. The actual change from a new zero depends on your grade and whether that assignment is already in the total.
 
 - `grades.js` divides the average possible points by the category total. This simplifies to 100% divided by the assignment count. A graded zero counts. Excused work, dropped rows and zero-point extra credit stay out. Multipliers change the possible points. Replaced scores still count.
-- **Graded** uses the listed assignments that count now. **With ungraded** also counts blank scores with known positive point values, keeping current drops fixed. It appears when the numbers differ. Each estimate needs at least three counting assignments.
-- `view.js` updates the labels when you edit. Searching and sorting leave the calculation alone. `gradebook.css` keeps the labels small and shows the breakdown on hover or focus. Everything is calculated locally.
+- The label uses graded work. The calculation also estimates what happens if ungraded work with known point values is included, keeping current drops fixed. Each estimate needs at least three counting assignments.
+- `view.js` updates the labels when you edit. Searching and sorting leave the calculation alone. `gradebook.css` keeps the labels small and shows a short explanation on hover or focus. Everything is calculated locally.
 
 ## Confidence and privacy
 

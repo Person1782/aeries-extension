@@ -444,11 +444,12 @@ function detail(changed = false) {
     assert.equal(await text('.volatility.peak'), 'High volatility');
     await labelsByCategory.nth(2).hover();
     const tip = p.locator('[role=tooltip]:visible');
-    assert.match(await tip.innerText(), /One average assignment is worth 10% of this category and 2\.5% of your class grade\./);
+    assert.equal(await tip.innerText(), 'Fewer assignments mean each one counts more.');
+    assert.equal(await labelsByCategory.evaluateAll(labels => new Set(labels.map(el => getComputedStyle(el).color)).size), 1);
     await p.mouse.move(2, 2);
     assert.equal(await tip.count(), 0);
     await labelsByCategory.last().focus();
-    assert.match(await tip.innerText(), /at least 3/);
+    assert.match(await tip.innerText(), /at least three/);
     console.log('Volatility levels, highlight, hover and keyboard focus OK');
     await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
     const columns = () => p.locator('.headings').first().evaluate(row =>
@@ -456,13 +457,9 @@ function detail(changed = false) {
     const initialColumns = await columns();
     const active = () => p.locator('.ae').evaluate(el => el.getRootNode().activeElement?.id);
     const firstRow = p.locator('.line:not(.headings)').first();
-    const homeworkTip = p.locator('[role=tooltip]').first();
-    assert.match(await homeworkTip.textContent(), /worth 14\.29%.*3\.57%/);
-    assert.match(await homeworkTip.textContent(), /With ungraded work included.*10%.*2\.5%/);
     await firstRow.locator('.due').click();
     assert.equal(await active(), 'score:0:0');
     await p.keyboard.type('13');
-    assert.match(await homeworkTip.textContent(), /worth 12\.5%/);
     await firstRow.locator('.score-box > span').click();
     await p.keyboard.type('16');
     assert.equal(await firstRow.locator('.percent').innerText(), '80%');

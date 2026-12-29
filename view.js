@@ -11,17 +11,6 @@ const GradeView = (() => {
       .replaceAll("'", '&#39;');
   const num = v => (Number.isFinite(v) ? String(round(v)) : '—');
   const pct = v => (Number.isFinite(v) ? num(v) + '%' : '—');
-  function volatilityTip({ current, upcoming }) {
-    const share = v => pct(v.fragility) + ' of this category' +
-      (Number.isFinite(v.classImpact) ? ' and ' + pct(v.classImpact) + ' of your class grade' : '');
-    const now = current.fragility === null
-      ? 'You need at least 3 graded assignments.'
-      : `Fewer assignments mean each one counts more. One average assignment is worth ${share(current)}.`;
-    const changed = current.count !== upcoming.count || current.classImpact !== upcoming.classImpact;
-    return changed && upcoming.fragility !== null
-      ? `${now}<br>With ungraded work included, one would be worth ${share(upcoming)}.`
-      : now;
-  }
   const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
   function date(v) {
     const time = v && Date.parse(v + 'T12:00:00');
@@ -496,8 +485,9 @@ const GradeView = (() => {
         const value = values[i].current.fragility;
         const level = value >= HIGH_VOLATILITY ? 'High' : value >= MEDIUM_VOLATILITY ? 'Medium' : 'Low';
         const label = value === null ? 'Not enough data' : level + ' volatility';
+        const tip = value === null ? 'You need at least three graded assignments.' : 'Fewer assignments mean each one counts more.';
         slot.innerHTML = `<button type="button" class="volatility${value === peak ? ' peak' : ''}" aria-describedby="vol-${i}">${label}</button>
-          <div role="tooltip" id="vol-${i}">${volatilityTip(values[i])}</div>`;
+          <div role="tooltip" id="vol-${i}">${tip}</div>`;
       }
     }
 
