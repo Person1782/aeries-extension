@@ -13,7 +13,8 @@ const Courses = (() => {
     campuses.set(compact(name.replace(/High School$/, 'HS')), id);
   }
   function schoolId(label = '') {
-    const key = compact(label.split(/\bgrade\b/i)[0]).replace(/highschool$/, 'hs');
+    const name = label.replace(/^school\s*:\s*/i, '').split(/\bgrade\b|\s+[-–·|]\s+\d/i)[0];
+    const key = compact(name).replace(/highschool$/, 'hs');
     return campuses.get(key) || '';
   }
 

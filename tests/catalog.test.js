@@ -27,6 +27,8 @@ test('all school names and abbreviations match, unrelated names do not', () => {
     assert.equal(Courses.schoolId(id), id);
   }
   assert.equal(Courses.schoolId('JFKHS'), 'KHS');
+  assert.equal(Courses.schoolId('School: American High School – 10th Grade'), 'AHS');
+  assert.equal(Courses.schoolId('Mission San Jose High School · Grade 11'), 'MSJHS');
   assert.equal(Courses.schoolId('Mission San Jose Elementary School'), '');
   assert.equal(Courses.schoolId('American Government'), '');
   assert.equal(Courses.schoolId(''), '');

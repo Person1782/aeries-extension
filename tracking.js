@@ -127,16 +127,15 @@ const GradeTracking = (() => {
     const saveOrder = orderKey && (indices => indices
       ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
       : local.remove(orderKey));
-    const saved = data[schoolKey];
-    const gpaSchool = saved && (!school || saved.detected === school) ? saved.choice : school;
-    const saveSchool = schoolKey && (choice => local.set({ [schoolKey]: { detected: school, choice } }));
+    const gpaSchool = school || data[schoolKey]?.choice || '';
+    const saveSchool = schoolKey && (choice => local.set({ [schoolKey]: { choice } }));
     classes.forEach((c, i) => {
       const picks = data[gpaKeys[i]];
       // Keep choices made before the calculator supported multiple schools.
       c.gpa = picks?.level ? { [school]: picks } : picks;
     });
     const saveGpa = i => gpaKeys[i] && local.set({ [gpaKeys[i]]: classes[i].gpa });
-    return { colors, order, saveOrder, syncOrder, saveGpa, gpaSchool, saveSchool, gpaPersistent: gpaKeys.every(Boolean) };
+    return { colors, order, saveOrder, syncOrder, saveGpa, gpaSchool, saveSchool, detectedSchool: school };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

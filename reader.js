@@ -204,10 +204,15 @@ const AeriesReader = (() => {
     };
   }
   function school(doc) {
-    const label = doc.querySelector('.SchoolName,.schoolName,.StudentSchool,[id$="_lblSchoolName"],[id$="_lblSchool"]');
     const student = doc.querySelector('.StudentName');
-    return Courses.schoolId(text(label)) || Courses.schoolId(text(student?.nextSibling)) ||
-      Courses.schoolId(text(student?.nextElementSibling)) || Courses.schoolId(text(student?.parentElement?.nextElementSibling));
+    const label = doc.querySelector('.SchoolName,.schoolName,.StudentSchool,.StudentSchoolName,[id$="_lblSchoolName"],[id$="_lblSchool"]');
+    // Aeries can split the school and grade across several elements in the student header.
+    for (const node of [student?.nextSibling, student?.nextElementSibling, label, student?.parentElement?.nextElementSibling]) {
+      if (!node || node.textContent.length > 160) continue;
+      const school = Courses.schoolId(text(node)) || lines(node).map(Courses.schoolId).find(Boolean);
+      if (school) return school;
+    }
+    return '';
   }
   function schoolYear(doc) {
     const el = doc.querySelector('[id$="_lblSchoolYear"], .SchoolYear, .schoolYear');
