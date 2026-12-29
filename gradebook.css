@@ -876,7 +876,7 @@
   .gpa-numbers { justify-content: space-between; width: 100%; gap: 8px; }
 }
 @media (max-width: 620px) {
-  .gpa-row { grid-template-columns: 1fr 1.1fr .7fr; gap: 6px; }
+  .gpa-row { grid-template-columns: 1.15fr 1fr .65fr; gap: 6px; }
   .gpa-row > div { grid-column: 1 / -1; }
   .gpa-row > span:first-child { display: none; }
   #gpa-panel select:not(#course) {

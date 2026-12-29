@@ -165,7 +165,7 @@ const GradeView = (() => {
         ? `An A in <b>${e(env.classes[rows[best.index].i].name)}</b> would raise your unweighted GPA the most (+${best.increase.toFixed(2)}).`
         : result.count ? 'Your unweighted GPA is already at its highest.' : 'Choose a grade to try it out.';
       const { schools, year, yearId } = CourseCatalog;
-      const options = Object.entries(schools).map(([id, [, name]]) => option(id, name, school === id)).join('');
+      const options = Object.entries(schools).map(([id, [, name]]) => option(id, name.replace(' Charter School', ''), school === id)).join('');
       const source = !Courses.supports(env.year) ? 'No list for this year. Check credit manually.'
         : school ? `<a class="link" target="_blank" rel="noreferrer" href="https://hs-articulation.ucop.edu/agcourselist/institution/${schools[school][0]};academicYearId=${yearId}">${year} UC course list</a>`
         : 'Choose your school to check UC credit.';
