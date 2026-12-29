@@ -10,6 +10,21 @@ const GradeTracking = (() => {
     remember: true,
   };
   const local = globalThis.chrome?.storage?.local;
+  // Keep view preferences directly readable for live updates between tabs.
+  async function protectedRecords(gradeStorage) {
+    const result = await chrome.runtime.sendMessage({ gradeStorage });
+    if (!result) throw new Error('Unable to open local grade storage.');
+    return result;
+  }
+  async function readRecords(keys) {
+    const data = await local.get(keys);
+    const read = Object.fromEntries(Object.entries(data).filter(([, value]) => value?.sealed));
+    if (Object.keys(read).length) Object.assign(data, await protectedRecords({ read }));
+    return data;
+  }
+  async function saveRecord(key, value) {
+    return local.set(await protectedRecords({ write: { [key]: value } }));
+  }
   const prefix = 'aeries:';
   const prefs = async () => ({ ...defaults, ...(await local?.get('preferences'))?.preferences });
   const savePrefs = preferences => local?.set({ preferences });
@@ -71,14 +86,14 @@ const GradeTracking = (() => {
       return empty;
     const snapshot = await observe(book, previous);
     if (!snapshot || !isCurrent()) return empty;
-    await local.set({ [key]: snapshot });
+    await saveRecord(key, snapshot);
     return {
       ...snapshot,
       markRead: async id => {
-        const current = (await local.get(key))[key];
+        const current = (await readRecords(key))[key];
         if (current && current.year === year && isCurrent() && (await prefs()).remember) {
           current.unread = current.unread.filter(item => item !== id);
-          await local.set({ [key]: current });
+          await saveRecord(key, current);
         }
       },
     };
@@ -93,7 +108,7 @@ const GradeTracking = (() => {
     const orderKey = !book && student ? 'order:' + await hash([student]) : null;
     const schoolKey = orderKey && 'gpa-school:' + orderKey;
     const gpaKeys = book ? [] : keys.map(key => key && 'gpa:' + key);
-    const data = await local.get([orderKey, schoolKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
+    const data = await readRecords([orderKey, schoolKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
@@ -128,13 +143,13 @@ const GradeTracking = (() => {
       ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
       : local.remove(orderKey));
     const gpaSchool = school || data[schoolKey]?.choice || '';
-    const saveSchool = schoolKey && (choice => local.set({ [schoolKey]: { choice } }));
+    const saveSchool = schoolKey && (choice => saveRecord(schoolKey, { choice }));
     classes.forEach((c, i) => {
       const picks = data[gpaKeys[i]];
       // Keep choices made before the calculator supported multiple schools.
       c.gpa = picks?.level ? { [school]: picks } : picks;
     });
-    const saveGpa = i => gpaKeys[i] && local.set({ [gpaKeys[i]]: classes[i].gpa });
+    const saveGpa = i => gpaKeys[i] && saveRecord(gpaKeys[i], classes[i].gpa);
     return { colors, order, saveOrder, syncOrder, saveGpa, gpaSchool, saveSchool, detectedSchool: school };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };

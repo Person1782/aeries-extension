@@ -90,8 +90,14 @@ function detail(changed = false) {
     await goto('LoginParent');
     assert.equal(await p.locator('#aeries-enhanced').count(), 0);
     await goto('Dashboard');
-    assert.ok(requests.length >= 2);
+    const summaries = () => requests.filter(req => req.includes('GradebookSummary')).length;
+    await click('Keep original');
+    assert.equal(summaries(), 0);
+    assert.equal(await p.locator('#aeries-enhanced').count(), 0);
+    await p.reload();
+    await click('Enable Aeries Enhanced');
     await p.locator('.course').first().waitFor();
+    assert.equal(summaries(), 1);
     await checkWidth();
     assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.subject').count(), 0);

@@ -1,4 +1,34 @@
-(() => {
+(async () => {
+  // Ask before reading any student data or requesting the signed-in summary.
+  if (!(await chrome.storage.local.get('gradeAccess')).gradeAccess) {
+    const host = document.createElement('div');
+    const panel = host.attachShadow({ mode: 'open' });
+    panel.innerHTML = `
+      <style>
+        section { background:white; color:#182230; font:15px/1.5 system-ui; padding:18px; border-bottom:1px solid #dce2ed }
+        p { margin:6px 0 12px; max-width:72ch }
+        button { padding:8px 12px; border:0; border-radius:6px; background:#185cb6; color:white; cursor:pointer; font:inherit }
+        button + button { background:transparent; color:#185cb6 }
+        a { color:#185cb6 }
+      </style>
+      <section><strong>Enable Aeries Enhanced?</strong>
+        <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. It saves grade comparisons and preferences in this browser profile. The developer receives no student data.
+        <a href="https://github.com/Person1782/aeries-extension/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy policy</a></p>
+        <button type="button" id="allow">Enable Aeries Enhanced</button>
+        <button type="button">Keep original</button>
+      </section>`;
+    const target = document.querySelector('.classesSection, #AeriesFullPageContent');
+    if (!target) return;
+    target.prepend(host);
+    const accepted = await new Promise(resolve => {
+      panel.addEventListener('click', event => {
+        if (event.isTrusted && event.target.tagName === 'BUTTON') resolve(event.target.id === 'allow');
+      });
+    });
+    host.remove();
+    if (!accepted) return;
+    await chrome.storage.local.set({ gradeAccess: true });
+  }
   const reader = AeriesReader;
   const styles = fetch(chrome.runtime.getURL('gradebook.css'))
     .then(r => r.ok ? r.text() : null)
