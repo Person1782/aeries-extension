@@ -850,22 +850,39 @@ const GradeView = (() => {
       const score = ev.target.closest('.line:not(.headings)')?.querySelector('[data-action^="score:"], input[id^="score:"]');
       if (score) draft ? score.select() : action(score);
     };
+    // Keep shortcuts inside the gradebook, even after clicking empty space.
+    if (book) root.tabIndex = -1;
     root.onkeydown = ev => {
       const t = ev.target;
-      if (!t.matches('input.number') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
-      const key = ev.key === 'Enter' && t.id.startsWith('max:') ? 'ArrowLeft' : ev.key;
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[key];
-      if (!step) return;
+      if (!book || modal || prefs.original || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
+      if (ev.key === 'Escape' && draft) {
+        ev.preventDefault();
+        reset();
+        render();
+        const cell = t.id && root.querySelector(`[data-action="${CSS.escape(t.id)}"]`);
+        (cell || root.querySelector('[data-action="edit"]')).focus({ preventScroll: true });
+        return;
+      }
       const vertical = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
-      const prefix = t.id.split(':')[0] + ':';
-      const inputs = vertical
-        ? [...root.querySelectorAll(`input[id^="${prefix}"], button[data-action^="${prefix}"]`)]
-        : [...(t.closest('.line') || t.parentNode).querySelectorAll('input.number, .editable')].filter(el => el.offsetWidth);
-      const target = inputs[inputs.indexOf(t) + step];
-      const next = target?.dataset.action ? editField(target.dataset.action) : target;
-      if (!next) return;
+      const step = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? -1 : 1;
+      const enter = ev.key === 'Enter' && t.id.startsWith('max:');
+      let target;
+      if (vertical && t.matches('[data-action="edit"]')) {
+        const rows = root.querySelectorAll('input[id^="score:"], button[data-action^="score:"]');
+        target = rows[step > 0 ? 0 : rows.length - 1];
+      } else if (vertical && t.matches('input.number, .line .editable, .rowname')) {
+        const prefix = (t.id || t.dataset.action).split(':')[0] + ':';
+        const cells = [...root.querySelectorAll(`input[id^="${prefix}"], button[data-action^="${prefix}"]`)];
+        target = cells[cells.indexOf(t) + step];
+      } else if (t.matches('input.number') && (enter || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+        const cells = [...(t.closest('.line') || t.parentNode).querySelectorAll('input.number, .editable')].filter(el => el.offsetWidth);
+        target = cells[cells.indexOf(t) + (enter ? -1 : step)];
+      }
+      if (!target) return;
       ev.preventDefault();
-      next.select();
+      const next = draft && target.matches('.editable') ? editField(target.dataset.action) : target;
+      next.focus({ preventScroll: true });
+      next.select?.();
       next.scrollIntoView({ block: 'nearest' });
     };
     root.onchange = ev => {
