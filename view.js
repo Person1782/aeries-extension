@@ -12,16 +12,15 @@ const GradeView = (() => {
   const num = v => (Number.isFinite(v) ? String(round(v)) : '—');
   const pct = v => (Number.isFinite(v) ? num(v) + '%' : '—');
   function volatilityTip({ current, upcoming }) {
-    if (upcoming.fragility === null) return 'Needs at least 3 assignments with possible points.';
-    const row = (label, v) => `<tr><td>${label} (${v.count})</td>${v.fragility === null
-      ? '<td colspan="3">Need 3 graded</td>'
-      : `<td>${num(v.avgAssignmentPoints)} / ${num(v.possible)}</td><td>${pct(v.fragility)}</td><td>${pct(v.classImpact)}</td>`}</tr>`;
+    const share = v => pct(v.fragility) + ' of this category' +
+      (Number.isFinite(v.classImpact) ? ' and ' + pct(v.classImpact) + ' of your class grade' : '');
+    const now = current.fragility === null
+      ? 'You need at least 3 graded assignments.'
+      : `Fewer assignments mean each one counts more. One average assignment is worth ${share(current)}.`;
     const changed = current.count !== upcoming.count || current.classImpact !== upcoming.classImpact;
-    return `Volatility = 100% ÷ assignment count.
-      <table><tr><th>Work</th><th>Avg / Total</th><th>Category</th><th>Class</th></tr>
-        ${row('Graded', current)}
-        ${changed ? row('With ungraded', upcoming) : ''}
-      </table>`;
+    return changed && upcoming.fragility !== null
+      ? `${now}<br>With ungraded work included, one would be worth ${share(upcoming)}.`
+      : now;
   }
   const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
   function date(v) {

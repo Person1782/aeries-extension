@@ -574,7 +574,7 @@
   margin: 8px;
   z-index: 2;
   width: max-content;
-  max-width: calc(100vw - 24px);
+  max-width: min(300px, 100vw - 24px);
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -589,21 +589,6 @@
   display: block;
 }
 .category-heading:has(.volatility:is(:hover, :focus)) { z-index: 2; }
-[data-volatility] table {
-  width: 100%;
-  margin-top: 6px;
-  text-align: right;
-  border-spacing: 0;
-}
-[data-volatility] th {
-  color: var(--muted);
-  font-weight: 500;
-}
-[data-volatility] tr > :first-child { text-align: left; }
-[data-volatility] tr > * + * { padding-left: 12px; }
-@media (max-width: 400px) {
-  [data-volatility] tr > :nth-child(2):not([colspan]) { display: none; }
-}
 @container gradebook (min-width: 771px) {
   .ae .weight input,
   .ae .weight button {

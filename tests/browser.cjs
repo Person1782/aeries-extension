@@ -444,7 +444,7 @@ function detail(changed = false) {
     assert.equal(await text('.volatility.peak'), 'High volatility');
     await labelsByCategory.nth(2).hover();
     const tip = p.locator('[role=tooltip]:visible');
-    assert.match(await tip.innerText(), /100% ÷ assignment count[\s\S]*10%\s+2\.5%/);
+    assert.match(await tip.innerText(), /One average assignment is worth 10% of this category and 2\.5% of your class grade\./);
     await p.mouse.move(2, 2);
     assert.equal(await tip.count(), 0);
     await labelsByCategory.last().focus();
@@ -457,12 +457,12 @@ function detail(changed = false) {
     const active = () => p.locator('.ae').evaluate(el => el.getRootNode().activeElement?.id);
     const firstRow = p.locator('.line:not(.headings)').first();
     const homeworkTip = p.locator('[role=tooltip]').first();
-    assert.match(await homeworkTip.textContent(), /Graded \(7\).*14\.29%.*3\.57%/);
-    assert.match(await homeworkTip.textContent(), /With ungraded \(10\).*10%.*2\.5%/);
+    assert.match(await homeworkTip.textContent(), /worth 14\.29%.*3\.57%/);
+    assert.match(await homeworkTip.textContent(), /With ungraded work included.*10%.*2\.5%/);
     await firstRow.locator('.due').click();
     assert.equal(await active(), 'score:0:0');
     await p.keyboard.type('13');
-    assert.match(await homeworkTip.textContent(), /Graded \(8\).*12\.5%/);
+    assert.match(await homeworkTip.textContent(), /worth 12\.5%/);
     await firstRow.locator('.score-box > span').click();
     await p.keyboard.type('16');
     assert.equal(await firstRow.locator('.percent').innerText(), '80%');
