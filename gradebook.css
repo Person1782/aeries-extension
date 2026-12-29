@@ -38,7 +38,6 @@
   & .switch { background: #0c0d10; }
   & .switch .on { background: #2c2e35; }
   & .missing-btn.has-missing { color: #ffba83; }
-  & .line:not(.headings) + .line { box-shadow: inset 0 1px #ffffff0c; }
   & input.number:not(:focus)::placeholder { color: var(--muted); }
   & dialog { background: #1a1b20; box-shadow: 0 14px 56px #0008; }
   & dialog::backdrop { background: #06070a99; }
@@ -571,14 +570,18 @@
     text-align: center;
   }
 }
+.line,
+.row-details {
+  --muted: light-dark(#657180, #afb2bd);
+}
 .line {
   display: grid;
   grid-template-columns: var(--columns);
   align-items: center;
   gap: 8px;
   font-size: clamp(14px, 1.27cqw, 16px);
-  min-height: 46px;
-  padding: 7px 0;
+  min-height: 52px;
+  padding: 10px 0;
 }
 .line .score {
   font: inherit;
@@ -591,6 +594,7 @@
   font-size: 0.9em;
 }
 .line:not(.headings) {
+  border-top: 1px solid light-dark(#edf0f4, #26282e);
   cursor: text;
 }
 .ae input.number:is(.percent, .impact) {
@@ -608,11 +612,11 @@
 }
 .ae.dark .edited:hover { background: var(--tint); }
 .ae .headings {
-  min-height: 36px;
+  min-height: 42px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 550;
-  padding-block: 8px;
+  padding-block: 8px 14px;
 }
 .headings button {
   justify-content: flex-start;
