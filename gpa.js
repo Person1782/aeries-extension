@@ -2,9 +2,12 @@
 const GPA = (() => {
   const scale = { A: 4, B: 3, C: 2, D: 1, F: 0 };
 
+  function letter(mark) {
+    return String(mark).trim().toUpperCase().match(/^([ABCDF])[+−-]?$/)?.[1] || '';
+  }
+
   function points(mark) {
-    const letter = String(mark).trim().toUpperCase().match(/^([ABCDF])[+−-]?$/)?.[1];
-    return scale[letter] ?? null;
+    return scale[letter(mark)] ?? null;
   }
 
   function level(name) {
@@ -42,6 +45,6 @@ const GPA = (() => {
     };
   }
 
-  return { points, level, calculate };
+  return { letters: Object.keys(scale), letter, points, level, calculate };
 })();
 if (typeof module !== 'undefined') module.exports = GPA;

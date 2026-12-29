@@ -132,12 +132,17 @@ const GradeView = (() => {
     let saveError = false;
     let school = env.gpaSchool || '';
     let lookup = !book && Courses.lookup(school, env.year);
+    function isOverride(base, choice) {
+      return choice && (choice.level !== base.level || choice.credit !== base.credit || (school && base.review));
+    }
     function gpaRows(simulate = false) {
       return order.filter(inTerm).map(i => {
         const c = env.classes[i];
-        const choice = c.gpa?.[school] || lookup(c);
-        const mark = simulate && guesses.has(i) ? guesses.get(i) : c.mark;
-        return { i, ...choice, mark };
+        const base = lookup(c);
+        const choice = c.gpa?.[school];
+        const custom = isOverride(base, choice);
+        const mark = simulate && guesses.has(i) ? guesses.get(i) : GPA.letter(c.mark);
+        return { i, base, custom, ...(custom ? choice : base), mark };
       });
     }
     function gpaNumbers(result) {
@@ -165,41 +170,36 @@ const GradeView = (() => {
         ? `An A in <b>${e(env.classes[rows[best.index].i].name)}</b> would raise your unweighted GPA the most (+${best.increase.toFixed(2)}).`
         : result.count ? 'Your unweighted GPA is already at its highest.' : 'Choose a grade to try it out.';
       const { schools, year, yearId } = CourseCatalog;
-      const options = Object.entries(schools).map(([id, [, name]]) => option(id, name.replace(' Charter School', ''), school === id)).join('');
+      const campus = env.detectedSchool ? `<small>${e(schools[school][1])}</small>`
+        : `<select id="gpa-school" aria-label="School">${option('', 'Choose school', !school)}${Object.entries(schools)
+          .map(([id, [, name]]) => option(id, name.replace(' Charter School', ''), school === id)).join('')}</select>`;
       const source = !Courses.supports(env.year) ? 'No list for this year. Check credit manually.'
-        : school ? `<a class="link" target="_blank" rel="noreferrer" href="https://hs-articulation.ucop.edu/agcourselist/institution/${schools[school][0]};academicYearId=${yearId}">${year} UC course list</a>`
-        : 'Choose your school to check UC credit.';
-      const controls = rows.map(({ i, level, credit, mark, review, title }) => {
+        : school ? `<a class="link" target="_blank" rel="noreferrer" href="https://hs-articulation.ucop.edu/agcourselist/institution/${schools[school][0]};academicYearId=${yearId}">${year} UC list</a>`
+        : '';
+      const controls = rows.map(({ i, base, custom, level, credit, mark, review }) => {
         const c = env.classes[i];
         const select = (field, label, selected, choices) =>
           `<select id="gpa-${field}-${i}" aria-label="${e(c.name)} ${label}">${choices.map(v => option(v, v || '—', v === selected)).join('')}</select>`;
-        const grades = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'];
-        if (!grades.includes(c.mark)) grades.unshift(c.mark);
-        const note = /[-−]$/.test(mark) && GPA.points(mark) !== null
-          ? `${e(mark)} counts as ${GPA.points(mark).toFixed(1)} at FUSD.` : '';
-        const reset = c.gpa?.[school] && button('gpa-auto:' + i, 'Use default', 'link', 'Use default for ' + c.name);
-        const notes = [guesses.has(i) && 'Actual ' + e(c.mark || '—'), note, reset].filter(Boolean).join(' · ');
+        const grades = GPA.letter(c.mark) ? GPA.letters : ['', ...GPA.letters];
+        const reset = custom && button('gpa-auto:' + i, 'Use default', 'link', 'Use default for ' + c.name);
+        const notes = [guesses.has(i) && 'Actual ' + e(c.mark || '—'), reset].filter(Boolean).join(' · ');
         const credits = level === 'Regular' ? ['Standard', 'Exclude'] : ['Standard', 'Approved', 'Exclude'];
         if (review && school) credits.unshift('Review');
         const levels = ['Regular', 'Honors', 'AP'];
-        if (level === 'Accelerated') levels.push(level);
-        return `<div class="gpa-row"><div><b title="${e(title || c.name)}">${e(c.name)}</b><small>${notes}</small></div>
+        if (base.level === 'Accelerated' || level === 'Accelerated') levels.push('Accelerated');
+        return `<div class="gpa-row"><div><b title="${e(base.title || c.name)}">${e(c.name)}</b><small>${notes}</small></div>
           ${select('level', 'level', level, levels)}
           ${select('credit', 'UC/CSU credit', review && school ? 'Review' : credit, credits)}
           ${select('mark', 'what if grade', mark, grades)}</div>`;
       }).join('');
       return `<div class="gpa-strip">${gpaNumbers(result)}
           ${guesses.size ? button('gpa-reset', 'Reset grades', 'link') : '<small>' + e(term === '*' ? terms[0] : term) + ' estimates</small>'}</div>
-        <div class="gpa-school"><select id="gpa-school" aria-label="School">${option('', 'Choose school', !school)}${options}</select>
-          <small>${source}</small></div>
+        <div class="gpa-school">${campus}
+          <small>${source}<a class="link" href="https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8" target="_blank" rel="noreferrer">FUSD grade scale</a></small></div>
+        ${saveError ? '<small role="alert">Could not save your choices.</small>' : ''}
         <div class="gpa-tip">${suggestion}</div>
         <div class="gpa-row muted"><span>Class</span><span>Level</span><span>UC/CSU</span><span>What if</span></div>
-        ${controls}
-        <small>What-if grades reset on close. ${saveError ? 'Could not save your choices.' :
-          env.gpaPersistent ? 'Your choices stay on this browser.' : 'Some choices last only until reload.'}</small>
-        <small>Approved adds 1 for C or better. Exclude skips the class in weighted GPA.${school && rows.some(r => r.review) ? ' Review counts as Standard until you choose.' : ''}</small>
-        <small>Term estimates skip UC and CSU limits. Your transcript gives your official GPA.
-        <a class="link" href="https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8" target="_blank" rel="noreferrer">FUSD grade scale</a></small>`;
+        ${controls}`;
     }
     function updateGpa(focus, saving) {
       saving?.catch(() => {
@@ -928,14 +928,17 @@ const GradeView = (() => {
         const i = +index;
         const c = env.classes[i];
         if (field === 'mark') {
-          if (t.value === c.mark) guesses.delete(i);
+          if (t.value === GPA.letter(c.mark)) guesses.delete(i);
           else guesses.set(i, t.value);
         } else {
           const level = get('gpa-level-' + i).value;
           let credit = get('gpa-credit-' + i).value;
+          const base = lookup(c);
           if (credit === 'Review' || (level === 'Regular' && credit === 'Approved')) credit = 'Standard';
+          const choice = { level, credit };
           c.gpa ??= {};
-          c.gpa[school] = { level, credit };
+          if ((field === 'level' && level === base.level) || !isOverride(base, choice)) delete c.gpa[school];
+          else c.gpa[school] = choice;
           return updateGpa(t.id, env.saveGpa?.(i));
         }
         get('gpa-panel').innerHTML = gpaPanel();

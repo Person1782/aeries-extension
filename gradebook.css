@@ -845,6 +845,11 @@
   margin-bottom: 12px;
 }
 #gpa-school { max-width: 100%; }
+.gpa-school small:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .gpa-tip {
   background: var(--surface);
   padding: 10px 12px;
@@ -865,7 +870,7 @@
 }
 .gpa-row b { font-weight: 600; }
 .gpa-row.muted { font-size: 13px; font-weight: 500; }
-#gpa-panel > small { margin-top: 10px; }
+.gpa-row:last-child { border-bottom: 0; padding-bottom: 0; }
 @container gradebook (max-width: 430px) {
   .gpa-open {
     display: flex;

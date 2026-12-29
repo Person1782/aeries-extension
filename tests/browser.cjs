@@ -132,11 +132,18 @@ function detail(changed = false) {
     await changeGpa('level-5', 'AP');
     await changeGpa('credit-5', 'Approved');
     assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']); // F earns no bonus.
-    await changeGpa('mark-5', 'C-');
+    assert.deepEqual(await p.locator('#gpa-mark-2 option').allTextContents(), ['A', 'B', 'C', 'D', 'F']);
+    assert.equal(await p.locator('#gpa-mark-2').inputValue(), 'B'); // B+ in Aeries.
+    await changeGpa('mark-2', 'A');
+    await changeGpa('mark-2', 'B');
+    assert.equal(await p.getByRole('button', { name: 'Reset grades' }).count(), 0);
+    await changeGpa('mark-1', 'A');
+    await changeGpa('mark-1', '');
+    assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']);
+    await changeGpa('mark-5', 'C');
     assert.deepEqual(await gpas('dialog'), ['3.00', '3.67']);
-    assert.match(await text('dialog'), /C- counts as 2\.0 at FUSD/);
-    await changeGpa('mark-5', 'A-');
-    assert.match(await text('dialog'), /A- counts as 4\.0 at FUSD/);
+    await changeGpa('mark-5', 'A');
+    assert.doesNotMatch(await text('dialog'), /counts as|reset on close|official GPA|Approved adds/);
     assert.match(await text('.gpa-tip'), /History/);
     await changeGpa('credit-2', 'Exclude');
     assert.deepEqual(await gpas('dialog'), ['3.67', '5.00']);
@@ -155,7 +162,7 @@ function detail(changed = false) {
     assert.equal(await p.locator('#gpa-credit-0').inputValue(), 'Approved');
     assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
     await click('Close');
-    console.log('Local GPA choices, minus grades, scenario reset and no network calls OK');
+    console.log('Local GPA choices, plain letter grades, scenario reset and no network calls OK');
     // The same abbreviation can have different UC credit across schools.
     const sampleCourses = summary(false).replace(student,
       '<span class="StudentName">Catalog student</span><span>American High School - Grade 10</span><span class="SchoolYear">2026–27</span>')
@@ -163,11 +170,12 @@ function detail(changed = false) {
       .replace('History', 'AP Wld Hist').replace('Physics', 'Comp Intg Manf')
       .replace('>Test</div>', '>Section 4</div><span class="CourseNumber">31181</span>').replace('>Art<', '>PE 10<');
     const catalogUrl = base + 'GradebookSummary.aspx?catalog';
-    await p.route(catalogUrl, route => route.fulfill({ contentType: 'text/html', body: sampleCourses }));
+    let catalogPage = sampleCourses.replace('American High School - Grade 10', '');
+    await p.route(catalogUrl, route => route.fulfill({ contentType: 'text/html', body: catalogPage }));
     await p.goto(catalogUrl);
     await click('GPA calculator');
     const value = name => p.locator('#gpa-' + name).inputValue();
-    assert.equal(await value('school'), 'AHS');
+    await changeGpa('school', 'AHS');
     assert.equal(await value('level-0'), 'Accelerated');
     assert.equal(await value('credit-1'), 'Standard');
     assert.equal(await value('level-1'), 'Honors');
@@ -197,10 +205,36 @@ function detail(changed = false) {
     assert.equal(await value('credit-0'), 'Approved');
     assert.deepEqual(await gpas(), ['2.33', '4.50']);
     await changeGpa('school', 'MSJHS');
+    catalogPage = sampleCourses.replace('American High School - Grade 10', '<b>American High School</b><span> - Grade 10</span>');
+    await p.reload();
+    await click('GPA calculator');
+    assert.equal(await p.locator('#gpa-school').count(), 0);
+    assert.match(await text('.gpa-school'), /American High School/);
+    assert.equal(await p.locator('.gpa-school a').count(), 2);
+    assert.match(await p.getByRole('link', { name: 'FUSD grade scale' }).getAttribute('href'), /fremontunified[.]org/);
+    assert.equal(await p.locator('#gpa-panel > small').count(), 0);
+    const defaults = p.locator('[data-action^="gpa-auto:"]');
+    await click('Use default for Comp Intg Manf');
+    assert.equal(await defaults.count(), 0);
+    for (const [field, changed, original] of [
+      ['level-1', 'Regular', 'Honors'], ['credit-2', 'Standard', 'Approved'],
+      ['level-2', 'Regular', 'AP'], ['level-0', 'Regular', 'Accelerated'],
+    ]) {
+      await changeGpa(field, changed);
+      assert.equal(await defaults.count(), 1);
+      await changeGpa(field, original);
+      assert.equal(await defaults.count(), 0);
+    }
+    assert.deepEqual(await gpas(), ['2.33', '4.50']);
+    await p.reload();
+    await click('GPA calculator');
+    assert.equal(await defaults.count(), 0);
+    await changeGpa('credit-0', 'Standard');
     await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'New catalog student'; });
     await p.locator('dialog').waitFor({ state: 'hidden' });
     await click('GPA calculator');
-    assert.equal(await value('school'), 'AHS');
+    assert.match(await text('.gpa-school'), /American High School/);
+    assert.equal(await defaults.count(), 0);
     // A dashboard without a school label can still use its signed-in summary.
     await p.route(base + 'GradebookSummary.aspx', route => route.fulfill({
       contentType: 'text/html',
@@ -208,9 +242,10 @@ function detail(changed = false) {
     }), { times: 1 });
     await goto('Dashboard');
     await click('GPA calculator');
-    assert.equal(await value('school'), 'AHS');
+    assert.match(await text('.gpa-school'), /American High School/);
+    assert.equal(await defaults.count(), 0);
     assert.deepEqual(await gpas(), ['2.33', '4.50']);
-    assert.match(await p.locator('.gpa-school a').getAttribute('href'), /366;academicYearId=30$/);
+    assert.match(await p.locator('.gpa-school a').first().getAttribute('href'), /366;academicYearId=30$/);
     console.log('School detection, code lookup, school-specific credit, saved overrides and local reset OK');
     await goto('Dashboard');
     await p.locator('.course').first().waitFor();
@@ -829,11 +864,12 @@ function detail(changed = false) {
     assert.match(await text('.ae h2'), /Gradebook/);
     assert.deepEqual(await gpas(), ['3.80', '4.00']);
     await click('GPA calculator');
+    assert.equal(await p.locator('#gpa-mark-1').inputValue(), 'A'); // A- in Aeries.
     assert.equal(await p.locator('#gpa-level-1').inputValue(), 'AP');
     assert.equal(await p.locator('#gpa-level-3').inputValue(), 'Honors');
     for (const width of [1366, 768, 390, 320]) {
       await p.setViewportSize({ width, height: 768 });
-      assert.ok(await p.locator('dialog, .gpa-row, .gpa-strip').evaluateAll(nodes =>
+      assert.ok(await p.locator('dialog, .gpa-row, .gpa-strip, .gpa-school').evaluateAll(nodes =>
         nodes.every(n => n.scrollWidth <= n.clientWidth + 1)));
     }
     await p.setViewportSize({ width: 1366, height: 768 });
