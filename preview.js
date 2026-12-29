@@ -62,7 +62,7 @@
   };
   const courses = [
     english,
-    course('World History', 'Garcia, Alex', 2, [
+    course('AP World History', 'Garcia, Alex', 2, [
       group(
         'Classwork',
         40,
@@ -87,7 +87,7 @@
       ],
       false
     ),
-    course('Engineering Design', 'Kim, Robin', 4, [
+    course('Engineering Design H', 'Kim, Robin', 4, [
       group('Design', 100, [
         row('Mechanical advantage', 97, 100, '10-30'),
         row('Design review', 100, 100, '10-21'),

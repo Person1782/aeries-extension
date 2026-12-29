@@ -128,7 +128,7 @@ const GradeTracking = (() => {
       : local.remove(orderKey));
     classes.forEach((c, i) => { c.gpa = data[gpaKeys[i]]; });
     const saveGpa = i => gpaKeys[i] && local.set({ [gpaKeys[i]]: classes[i].gpa });
-    return { colors, order, saveOrder, syncOrder, saveGpa };
+    return { colors, order, saveOrder, syncOrder, saveGpa, gpaPersistent: gpaKeys.every(Boolean) };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

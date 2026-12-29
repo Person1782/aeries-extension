@@ -118,6 +118,43 @@ function detail(changed = false) {
       assert.equal(await p.getByText('Dashboard fallback').isVisible(), mode === 'Original');
     }
     console.log('Dashboard and restricted URL match OK');
+    const gpas = (panel = 'main') => p.locator(panel + ' .gpa-numbers strong').allTextContents();
+    const changeGpa = (field, value) => p.locator('#gpa-' + field).selectOption(value);
+    assert.deepEqual(await gpas(), ['2.33', '2.33']); // A, B+ and F. Percentages alone are skipped.
+    const beforeGpa = requests.length;
+    await click('GPA calculator');
+    assert.match(await text('.gpa-tip'), /Art.*1\.33/);
+    await changeGpa('level-0', 'Honors');
+    assert.deepEqual(await gpas('dialog'), ['2.33', '2.33']);
+    await changeGpa('credit-0', 'Approved');
+    await changeGpa('level-5', 'AP');
+    assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']); // F earns no bonus.
+    await changeGpa('mark-5', 'C-');
+    assert.deepEqual(await gpas('dialog'), ['3.00', '3.67']);
+    assert.match(await text('dialog'), /C- counts as 2\.0 at FUSD/);
+    await changeGpa('mark-5', 'A-');
+    assert.match(await text('dialog'), /A- counts as 4\.0 at FUSD/);
+    assert.match(await text('.gpa-tip'), /History/);
+    await changeGpa('credit-2', 'Exclude');
+    assert.deepEqual(await gpas('dialog'), ['3.67', '5.00']);
+    await click('Reset grades');
+    assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
+    await changeGpa('mark-5', 'B');
+    await p.keyboard.press('Escape');
+    await p.locator('dialog').waitFor({ state: 'hidden' });
+    assert.deepEqual(await gpas(), ['2.33', '2.50']);
+    assert.equal(await text('.course:last-child .mark'), 'F');
+    assert.equal(requests.length, beforeGpa);
+    await click('View all grades');
+    await click('GPA calculator');
+    assert.equal(await p.locator('#gpa-mark-5').inputValue(), 'F');
+    assert.equal(await p.locator('#gpa-level-5').inputValue(), 'AP');
+    assert.equal(await p.locator('#gpa-credit-0').inputValue(), 'Approved');
+    assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
+    await click('Close');
+    await goto('Dashboard');
+    await p.locator('.course').first().waitFor();
+    console.log('Local GPA choices, minus grades, scenario reset and no network calls OK');
     const names = () => p.locator('.course .stretch').allTextContents();
     const initial = await names();
     assert.equal(await p.locator('.course[title], .course[draggable]').count(), 0);
@@ -160,7 +197,11 @@ function detail(changed = false) {
       body: summary(false).replace('Fall</td><td>P2', 'Spring</td><td>P2'),
     }), { times: 2 });
     await p.goto(base + 'GradebookSummary.aspx?terms');
+    await p.getByText('Choose a term to see GPA estimates.').waitFor();
+    await p.locator('#term').selectOption('Spring');
+    assert.deepEqual(await gpas(), ['—', '—']);
     await p.locator('#term').selectOption('Fall');
+    assert.deepEqual(await gpas(), ['2.33', '2.50']);
     await courseRow(0).dragTo(courseRow(1));
     await p.locator('#term').selectOption('*');
     assert.deepEqual(await names(), ['History', 'Math', initial[0], ...initial.slice(3)]);
@@ -168,6 +209,9 @@ function detail(changed = false) {
     assert.equal(await text('.stretch'), 'History');
     await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'Another student'; });
     await p.locator('.stretch').first().filter({ hasText: initial[0] }).waitFor();
+    await p.locator('#term').selectOption('Fall');
+    assert.deepEqual(await gpas(), ['2.33', '2.33']);
+    await p.locator('#term').selectOption('*');
     assert.deepEqual(await names(), initial);
     await goto('Dashboard');
     await click('Settings');
@@ -194,6 +238,7 @@ function detail(changed = false) {
     blank = true;
     await p.reload();
     await p.getByRole('button', { name: 'Retry' }).waitFor();
+    assert.deepEqual(await gpas(), ['—', '—']);
     assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.notice').count(), 1);
     assert.doesNotMatch(await text('.glass'), /0%/);
@@ -723,7 +768,18 @@ function detail(changed = false) {
     assert.doesNotMatch(await text('.ae'), /goal|pts to go/i);
     await click('View all grades');
     assert.match(await text('.ae h2'), /Gradebook/);
-    await click('World History');
+    assert.deepEqual(await gpas(), ['3.80', '4.00']);
+    await click('GPA calculator');
+    assert.equal(await p.locator('#gpa-level-1').inputValue(), 'AP');
+    assert.equal(await p.locator('#gpa-level-3').inputValue(), 'Honors');
+    for (const width of [1366, 768, 390, 320]) {
+      await p.setViewportSize({ width, height: 768 });
+      assert.ok(await p.locator('dialog, .gpa-row, .gpa-strip').evaluateAll(nodes =>
+        nodes.every(n => n.scrollWidth <= n.clientWidth + 1)));
+    }
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await click('Close');
+    await click('AP World History');
     await click('Edit');
     await click('1 rule');
     assert.match(await text('.info'), /Drop the Lowest/);

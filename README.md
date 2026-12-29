@@ -32,6 +32,16 @@ No build step, account setup or package installation is needed to run the extens
 
 The defaults use subject names and abbreviations. Math starts red, English blue, science green, history orange and world languages purple. These are starting choices informed by [The JAMS Journal](https://resources.finalsite.net/images/v1759248179/smmusdorg/tm5r25xodthhzametuvo/jamsjournal0625.pdf#page=10), [The Johnsonian](https://mytjnow.com/2020/09/16/what-color-is-english/) and [The Prowler](https://qohsjournalism.wordpress.com/what-color-is-each-subject-according-to-qo/). Individual schools disagree. Engineering starts teal, arts pink, PE gold and unrecognized courses indigo.
 
+## GPA calculator
+
+Select one term on the dashboard or Gradebook Summary. Open **GPA calculator** beside the estimates. The preview includes sample AP and Honors classes.
+
+- **Unweighted GPA** counts each class with a posted letter grade once. A−, A and A+ each count as 4.0. Missing letters, pass/fail marks like P and NP, and percentages without letters are skipped. An F counts as zero. Your school transcript gives your official GPA. See the [FUSD grading scale](https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8).
+- **UC/CSU weighted** is a term estimate. Check the guessed level for each class. AP starts as **Approved**. For Honors, choose **Approved** if your school lists it for honors credit. A, B and C earn one extra grade point in approved classes. D and F earn none. Choose **Exclude** for courses outside A–G, the college prep course list. This affects only the weighted estimate.
+- This estimate uses the selected term and does not apply admissions limits or check eligibility. [UC](https://admission.universityofcalifornia.edu/admission-requirements/first-year-requirements/gpa-requirement.html) and [CSU](https://www.calstate.edu/apply/gpa-calculator) use different rules for which semesters count.
+- **What if** lets you try a grade without changing Aeries. The suggestion compares raising each current grade to an A. It picks the biggest unweighted increase and uses the weighted increase to break a tie. **Reset grades**, closing the calculator or pressing **Escape** discards the trial grades.
+- `reader.js` reads letters from Aeries. `gpa.js` converts them to numbers and averages them. Change the `scale` at the top to adjust the values. `view.js` and `gradebook.css` show the results. `tracking.js` saves only the calculator’s level and credit choices locally for each identifiable student, term and class. The calculator sends nothing over the network.
+
 ## Category volatility
 
 Hover over a volatility label or focus it with **Tab**. The highest current volatility is highlighted. Low is below 5%, Medium starts at 5%, and High starts at 10%. Change `MEDIUM_VOLATILITY` and `HIGH_VOLATILITY` at the top of `view.js` to adjust those limits.
@@ -58,6 +68,6 @@ Estimates can differ from the teacher's grade, especially with hidden settings o
 
 ## Tests for contributors
 
-Use Node.js 22 or newer for `node --test tests/grades.test.js`. The browser checks in `tests/browser.cjs` require Playwright and its Chromium browser. With those available, run `node tests/browser.cjs` from the project folder. They load the unpacked extension in a temporary profile and intercept portal requests with sample HTML. They do not verify signed-in Fremont pages.
+Use Node.js 22 or newer for `node --test tests/*.test.js`. The browser checks in `tests/browser.cjs` require Playwright and its Chromium browser. With those available, run `node tests/browser.cjs` from the project folder. They load the unpacked extension in a temporary profile and intercept portal requests with sample HTML. They do not verify signed-in Fremont pages.
 
 The project uses plain JavaScript and CSS. The page reader lives in `reader.js`, calculations in `grades.js`, storage in `tracking.js`, and rendering in `view.js` and `gradebook.css`. `content.js` handles page changes.

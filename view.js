@@ -129,6 +129,7 @@ const GradeView = (() => {
     const inTerm = i => term === '*' || env.classes[i].term === term;
     // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
     const guesses = new Map();
+    let saveError = false;
     function gpaRows(simulate = false) {
       return order.filter(inTerm).map(i => {
         const c = env.classes[i];
@@ -177,8 +178,9 @@ const GradeView = (() => {
         <div class="gpa-tip">${suggestion}</div>
         <div class="gpa-row muted"><span>Class</span><span>Level</span><span>UC/CSU</span><span>What if</span></div>
         ${controls}
-        <small>What-if grades reset on close. Level and credit choices stay on this browser.</small>
-        <small>Approved Honors and AP classes earn +1 for C or better. Exclude non-A–G classes from the weighted GPA.</small>
+        <small>What-if grades reset on close. ${saveError ? 'Could not save your choices.' :
+          env.gpaPersistent ? 'Level and credit choices stay on this browser.' : 'Some choices last only until reload.'}</small>
+        <small>Approved classes earn +1 for C or better. AP starts approved. Check Honors yourself. Exclude non-A–G classes from the weighted GPA.</small>
         <small>Term estimates don’t apply UC or CSU limits. Your transcript shows your official GPA.
         <a class="link" href="https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8" target="_blank" rel="noreferrer">FUSD grade scale</a></small>`;
     }
@@ -899,8 +901,11 @@ const GradeView = (() => {
           let credit = get('gpa-credit-' + i).value;
           if (field === 'level' && credit !== 'Exclude') credit = level === 'AP' ? 'Approved' : 'Standard';
           c.gpa = { level, credit };
-          env.saveGpa?.(i)?.catch(() => { get('gpa-panel')?.prepend('Could not save these settings.'); });
-          root.querySelector('main .gpa-strip').outerHTML = gpaSummary();
+          env.saveGpa?.(i)?.catch(() => {
+            saveError = true;
+            if (modal === 'gpa') get('gpa-panel').innerHTML = gpaPanel();
+          });
+          root.querySelector('main .gpa-numbers').outerHTML = gpaNumbers(GPA.calculate(gpaRows()));
         }
         get('gpa-panel').innerHTML = gpaPanel();
         get(t.id)?.focus({ preventScroll: true });
