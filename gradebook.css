@@ -836,6 +836,15 @@
   letter-spacing: -.025em;
 }
 .ae dialog:has(#gpa-panel) { width: min(94vw, 676px); }
+.gpa-school {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#gpa-school { max-width: 100%; }
 .gpa-tip {
   background: var(--surface);
   padding: 10px 12px;
@@ -846,7 +855,7 @@
 }
 .gpa-row {
   display: grid;
-  grid-template-columns: 1fr 114px 123px 80px;
+  grid-template-columns: 1fr 138px 123px 80px;
   align-items: center;
   gap: 10px;
   padding-block: 9px;

@@ -104,6 +104,7 @@
     ]),
   ];
   const colors = courses.map(() => ({}));
+  let gpaSchool = 'AHS';
   const order = courses.map((_, i) => i);
   function show(i, filter = 'all', summary = false) {
     const book = courses[i],
@@ -130,6 +131,8 @@
     }
     GradeView.mount(root, {
       demo: true,
+      gpaSchool,
+      saveSchool: id => { gpaSchool = id; },
       book,
       track,
       classes: courses,

@@ -85,14 +85,15 @@ const GradeTracking = (() => {
   }
 
   // Reuse one hash per course and one read. Colors work even when grade tracking is off.
-  async function load(student, book, classes, enabled, isCurrent) {
+  async function load(student, book, classes, enabled, isCurrent, school = '') {
     const keys = await Promise.all((book ? [book] : classes).map(c => keyFor(student, c)));
     const ids = keys.map(key => key && 'color:' + key);
     const dropKeys = await Promise.all((book?.groups || []).map(async g =>
       keys[0] && g.rules?.length ? 'drops:' + await hash([keys[0], g.name]) : null));
     const orderKey = !book && student ? 'order:' + await hash([student]) : null;
+    const schoolKey = orderKey && 'gpa-school:' + orderKey;
     const gpaKeys = book ? [] : keys.map(key => key && 'gpa:' + key);
-    const data = await local.get([orderKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
+    const data = await local.get([orderKey, schoolKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
@@ -126,9 +127,16 @@ const GradeTracking = (() => {
     const saveOrder = orderKey && (indices => indices
       ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
       : local.remove(orderKey));
-    classes.forEach((c, i) => { c.gpa = data[gpaKeys[i]]; });
+    const saved = data[schoolKey];
+    const gpaSchool = saved && (!school || saved.detected === school) ? saved.choice : school;
+    const saveSchool = schoolKey && (choice => local.set({ [schoolKey]: { detected: school, choice } }));
+    classes.forEach((c, i) => {
+      const picks = data[gpaKeys[i]];
+      // Keep choices made before the calculator supported multiple schools.
+      c.gpa = picks?.level ? { [school]: picks } : picks;
+    });
     const saveGpa = i => gpaKeys[i] && local.set({ [gpaKeys[i]]: classes[i].gpa });
-    return { colors, order, saveOrder, syncOrder, saveGpa, gpaPersistent: gpaKeys.every(Boolean) };
+    return { colors, order, saveOrder, syncOrder, saveGpa, gpaSchool, saveSchool, gpaPersistent: gpaKeys.every(Boolean) };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

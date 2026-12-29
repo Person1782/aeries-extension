@@ -48,7 +48,8 @@
 
   // Only the dashboard needs an additional read. Require the district's own summary.
   async function classes() {
-    let list = reader.summary(document);
+    let doc = document;
+    let list = reader.summary(doc);
     if (!list.length && dashboard) {
       const response = await fetch(summaryURL, {
         cache: 'no-store',
@@ -56,12 +57,16 @@
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error('Could not load the grade summary.');
-      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      doc = new DOMParser().parseFromString(await response.text(), 'text/html');
       const returned = doc.querySelector('.StudentName')?.textContent.trim();
       if (returned && returned !== student()) throw new Error('Student changed.');
       list = reader.summary(doc);
     }
-    return list;
+    return {
+      list,
+      school: reader.school(document) || (doc === document ? '' : reader.school(doc)),
+      year: reader.schoolYear(document) || (doc === document ? '' : reader.schoolYear(doc)),
+    };
   }
   function openClass(c, show) {
     const url = new URL('GradebookDetails.aspx', location.href);
@@ -142,14 +147,14 @@
       if (!match.selected) return switchTo(select, match);
     }
     try {
-      const [prefs, list] = await Promise.all([GradeTracking.prefs(), detail ? [] : classes()]);
+      const [prefs, summary] = await Promise.all([GradeTracking.prefs(), detail ? {} : classes()]);
+      const { list = [], school, year = reader.schoolYear(document) } = summary;
       if (current !== revision || !page.isConnected || who !== student()) return;
       const book = detail ? reader.detail(document) : null;
       if (detail ? !book : !list.length) return fallback('No supported gradebook found on this page.');
-      const year = reader.schoolYear(document);
       const identity = who ? who + '|' + year : '';
       const saved = await GradeTracking.load(
-        identity, book, list, prefs.remember, () => current === revision && who === student()
+        identity, book, list, prefs.remember, () => current === revision && who === student(), school
       );
       const sheet = await styles;
       if (!sheet || current !== revision || !page.isConnected || who !== student()) return;

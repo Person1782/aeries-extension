@@ -1,17 +1,25 @@
 {
   "manifest_version": 3,
   "name": "Aeries Enhanced",
-  "version": "0.1.25",
+  "version": "0.1.26",
   "description": "A lighter gradebook for Fremont Unified with temporary score edits, grade history and new assignment indicators.",
   "permissions": ["storage"],
   "content_scripts": [
     {
       "matches": [
         "https://fremontusd.aeries.net/student/Dashboard.aspx*",
+        "https://fremontusd.aeries.net/student/GradebookSummary.aspx*"
+      ],
+      "js": ["gpa.js", "catalog.js", "courses.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://fremontusd.aeries.net/student/Dashboard.aspx*",
         "https://fremontusd.aeries.net/student/GradebookSummary.aspx*",
         "https://fremontusd.aeries.net/student/GradebookDetails.aspx*"
       ],
-      "js": ["grades.js", "gpa.js", "reader.js", "tracking.js", "colors.js", "view.js", "content.js"],
+      "js": ["grades.js", "reader.js", "tracking.js", "colors.js", "view.js", "content.js"],
       "run_at": "document_end"
     }
   ],

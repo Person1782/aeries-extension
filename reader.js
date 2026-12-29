@@ -57,8 +57,10 @@ const AeriesReader = (() => {
         : /no graded (work|assignments)/i.test(info)
           ? 'No graded work yet'
           : '';
+      const code = card.getAttribute('data-course-code') || text(card.querySelector('.CourseCode,.CourseNumber'));
       classes.push({
         name,
+        code: code.match(/\b\d{5}\b/)?.[0],
         term,
         period,
         teacher,
@@ -201,9 +203,15 @@ const AeriesReader = (() => {
       email: text(find(doc, 'EMailTeacher')),
     };
   }
+  function school(doc) {
+    const label = doc.querySelector('.SchoolName,.schoolName,.StudentSchool,[id$="_lblSchoolName"],[id$="_lblSchool"]');
+    const student = doc.querySelector('.StudentName');
+    return Courses.schoolId(text(label)) || Courses.schoolId(text(student?.nextSibling)) ||
+      Courses.schoolId(text(student?.nextElementSibling)) || Courses.schoolId(text(student?.parentElement?.nextElementSibling));
+  }
   function schoolYear(doc) {
     const el = doc.querySelector('[id$="_lblSchoolYear"], .SchoolYear, .schoolYear');
     return text(el).match(/\b20\d\d\s*[-–]\s*(?:20)?\d\d\b/)?.[0] || '';
   }
-  return { summary, detail, course, matchOption, find, schoolYear };
+  return { summary, detail, course, matchOption, find, school, schoolYear };
 })();
