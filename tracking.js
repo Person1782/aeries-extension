@@ -91,7 +91,8 @@ const GradeTracking = (() => {
     const dropKeys = await Promise.all((book?.groups || []).map(async g =>
       keys[0] && g.rules?.length ? 'drops:' + await hash([keys[0], g.name]) : null));
     const orderKey = !book && student ? 'order:' + await hash([student]) : null;
-    const data = await local.get([orderKey, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
+    const gpaKeys = book ? [] : keys.map(key => key && 'gpa:' + key);
+    const data = await local.get([orderKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
@@ -125,7 +126,9 @@ const GradeTracking = (() => {
     const saveOrder = orderKey && (indices => indices
       ? local.set({ [orderKey]: indices.map(i => orderIds[i]) })
       : local.remove(orderKey));
-    return { colors, order, saveOrder, syncOrder };
+    classes.forEach((c, i) => { c.gpa = data[gpaKeys[i]]; });
+    const saveGpa = i => gpaKeys[i] && local.set({ [gpaKeys[i]]: classes[i].gpa });
+    return { colors, order, saveOrder, syncOrder, saveGpa };
   }
   return { defaults, prefs, savePrefs, observe, load, saveColor };
 })();

@@ -127,6 +127,61 @@ const GradeView = (() => {
         </div></header>`;
     }
     const inTerm = i => term === '*' || env.classes[i].term === term;
+    // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
+    const guesses = new Map();
+    function gpaRows(simulate = false) {
+      return order.filter(inTerm).map(i => {
+        const c = env.classes[i];
+        const level = c.gpa?.level || GPA.level(c.name);
+        const credit = c.gpa?.credit || (level === 'AP' ? 'Approved' : 'Standard');
+        const mark = simulate && guesses.has(i) ? guesses.get(i) : c.mark;
+        return { i, level, credit, mark };
+      });
+    }
+    function gpaNumbers(result) {
+      const number = value => value == null ? '—' : value.toFixed(2);
+      return `<div class="gpa-numbers" role="status">
+        <div><small>Unweighted GPA</small><strong>${number(result.unweighted)}</strong></div>
+        <div><small>UC/CSU weighted</small><strong>${number(result.weighted)}</strong></div>
+      </div>`;
+    }
+    function gpaSummary() {
+      if (term === '*' && terms.length > 1) return '<small class="gpa-strip">Choose a term to see GPA estimates.</small>';
+      const result = GPA.calculate(gpaRows());
+      return `<div class="gpa-strip">${gpaNumbers(result)}
+        <div class="gpa-open"><small>${result.count ? 'Estimates · ' + result.count + (result.count === 1 ? ' class' : ' classes') : 'No letter grades yet'}</small>
+        ${button('gpa', 'GPA calculator', 'link')}</div></div>`;
+    }
+    function gpaPanel() {
+      const rows = gpaRows(true);
+      const result = GPA.calculate(rows);
+      const best = result.best;
+      const suggestion = best
+        ? `An A in <b>${e(env.classes[rows[best.index].i].name)}</b> would raise your unweighted GPA the most (+${best.increase.toFixed(2)}).`
+        : result.count ? 'Your unweighted GPA is already at its highest.' : 'Choose a grade to try it out.';
+      const controls = rows.map(({ i, level, credit, mark }) => {
+        const c = env.classes[i];
+        const select = (field, label, selected, choices) =>
+          `<select id="gpa-${field}-${i}" aria-label="${e(c.name)} ${label}">${choices.map(v => option(v, v || '—', v === selected)).join('')}</select>`;
+        const grades = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'];
+        if (!grades.includes(c.mark)) grades.unshift(c.mark);
+        const note = /[-−]$/.test(mark) && GPA.points(mark) !== null
+          ? `${e(mark)} counts as ${GPA.points(mark).toFixed(1)} at FUSD.` : '';
+        return `<div class="gpa-row"><div><b>${e(c.name)}</b><small>${guesses.has(i) ? 'Actual ' + e(c.mark || '—') + (note ? ' · ' : '') : ''}${note}</small></div>
+          ${select('level', 'level', level, ['Regular', 'Honors', 'AP'])}
+          ${select('credit', 'UC/CSU credit', credit, level === 'Regular' ? ['Standard', 'Exclude'] : ['Standard', 'Approved', 'Exclude'])}
+          ${select('mark', 'what if grade', mark, grades)}</div>`;
+      }).join('');
+      return `<div class="gpa-strip">${gpaNumbers(result)}
+          ${guesses.size ? button('gpa-reset', 'Reset grades', 'link') : '<small>' + e(term === '*' ? terms[0] : term) + ' estimates</small>'}</div>
+        <div class="gpa-tip">${suggestion}</div>
+        <div class="gpa-row muted"><span>Class</span><span>Level</span><span>UC/CSU</span><span>What if</span></div>
+        ${controls}
+        <small>What-if grades reset on close. Level and credit choices stay on this browser.</small>
+        <small>Approved Honors and AP classes earn +1 for C or better. Exclude non-A–G classes from the weighted GPA.</small>
+        <small>Term estimates don’t apply UC or CSU limits. Your transcript shows your official GPA.
+        <a class="link" href="https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8" target="_blank" rel="noreferrer">FUSD grade scale</a></small>`;
+    }
     function summary() {
       const visible = order.filter(inTerm);
       const allBlank = visible.map(i => env.classes[i]).every(c => c.percent == null && !c.mark && !c.reason);
@@ -151,6 +206,7 @@ const GradeView = (() => {
         .join('');
       return `<main class="${env.dashboard ? 'summary' : ''}">${env.dashboard ? '' : `<div class="toolbar">${termPicker()}</div>`}
         ${allBlank ? `<div class="notice">Aeries didn’t show grades for this selection. Try another term or open a class. ${button('retry', 'Retry', 'link')} ${button('original', 'View original', 'link')}</div>` : ''}
+        ${gpaSummary()}
         <section class="glass">${courses}</section>
         ${env.dashboard ? button('back', 'View all grades', 'link') : ''}</main>`;
     }
@@ -464,6 +520,9 @@ const GradeView = (() => {
             })
             .join('') +
           '<small>Only changes visible in this class are listed.</small>';
+      } else if (modal === 'gpa') {
+        title = 'GPA calculator';
+        body = `<div id="gpa-panel">${gpaPanel()}</div>`;
       } else if (modal === 'history') {
         title = 'Grade history';
         body = history();
@@ -551,6 +610,7 @@ const GradeView = (() => {
       const dialog = root.querySelector('dialog');
       if (dialog) {
         root.querySelector(`[data-action="${modal}"]`)?.focus({ preventScroll: true });
+        if (modal === 'gpa') dialog.setAttribute('aria-label', 'GPA calculator');
         if (modal === 'history') {
           dialog.addEventListener('focusin', highlightPoint);
           dialog.onpointerover = highlightPoint;
@@ -633,6 +693,15 @@ const GradeView = (() => {
           prefs.original = name === 'original';
           saveSettings();
           break;
+        case 'gpa':
+          guesses.clear();
+          modal = 'gpa';
+          break;
+        case 'gpa-reset':
+          guesses.clear();
+          get('gpa-panel').innerHTML = gpaPanel();
+          root.querySelector('[id^="gpa-mark-"]')?.focus({ preventScroll: true });
+          return;
         case 'history':
         case 'settings':
         case 'changes':
@@ -801,6 +870,25 @@ const GradeView = (() => {
     };
     root.onchange = ev => {
       const t = ev.target;
+      if (t.id.startsWith('gpa-')) {
+        const [, field, index] = t.id.split('-');
+        const i = +index;
+        const c = env.classes[i];
+        if (field === 'mark') {
+          if (t.value === c.mark) guesses.delete(i);
+          else guesses.set(i, t.value);
+        } else {
+          const level = get('gpa-level-' + i).value;
+          let credit = get('gpa-credit-' + i).value;
+          if (field === 'level' && credit !== 'Exclude') credit = level === 'AP' ? 'Approved' : 'Standard';
+          c.gpa = { level, credit };
+          env.saveGpa?.(i)?.catch(() => { get('gpa-panel')?.prepend('Could not save these settings.'); });
+          root.querySelector('main .gpa-strip').outerHTML = gpaSummary();
+        }
+        get('gpa-panel').innerHTML = gpaPanel();
+        get(t.id)?.focus({ preventScroll: true });
+        return;
+      }
       switch (t.id) {
         case 'course':
           return env.switchCourse(+t.value);

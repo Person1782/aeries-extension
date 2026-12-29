@@ -812,6 +812,70 @@
 .ae .summary .link {
   padding-block: 16px;
 }
+.gpa-strip,
+.gpa-numbers {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 4cqw, 36px);
+}
+.gpa-strip {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  gap: 8px;
+}
+.summary .gpa-strip {
+  padding-top: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.gpa-open { text-align: right; }
+.ae .gpa-strip .link { padding-block: 3px; font-size: 14px; }
+.gpa-numbers strong {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+.ae dialog:has(#gpa-panel) { width: min(94vw, 676px); }
+.gpa-tip {
+  background: var(--surface);
+  padding: 10px 12px;
+  font-size: 14px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.gpa-row {
+  display: grid;
+  grid-template-columns: 1fr 114px 123px 80px;
+  align-items: center;
+  gap: 10px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.gpa-row b { font-weight: 600; }
+.gpa-row.muted { font-size: 13px; font-weight: 500; }
+#gpa-panel > small { margin-top: 10px; }
+@container gradebook (max-width: 430px) {
+  .gpa-open {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .gpa-numbers { justify-content: space-between; width: 100%; gap: 8px; }
+}
+@media (max-width: 620px) {
+  .gpa-row { grid-template-columns: 1fr 1.1fr .7fr; gap: 6px; }
+  .gpa-row > div { grid-column: 1 / -1; }
+  .gpa-row > span:first-child { display: none; }
+  #gpa-panel select:not(#course) {
+    padding: 6px 16px 6px 4px;
+    font-size: 13px;
+    background-position: right 2px center;
+  }
+}
 .ae dialog {
   border: 1px solid var(--line);
   background: var(--solid);

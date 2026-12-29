@@ -62,7 +62,7 @@ const AeriesReader = (() => {
         term,
         period,
         teacher,
-        mark,
+        mark: mark.toUpperCase().replace('−', '-'),
         section,
         reason,
         percent: number(raw?.[1]),
