@@ -10,6 +10,7 @@ const GPA = (() => {
   function level(name) {
     if (/\b(AP|APUSH|APWH|WHAP|APES|APCSA|APCSP|APCALC|APLANG|APLIT|advanced placement)\b/i.test(name)) return 'AP';
     if (/\b(honou?rs?|hon|h)\b|\dH\b/i.test(name)) return 'Honors';
+    if (/^Accelerated\b/i.test(name)) return 'Accelerated';
     return 'Regular';
   }
 
@@ -22,7 +23,7 @@ const GPA = (() => {
       sum += value;
       count++;
       const included = credit !== 'Exclude';
-      const bonus = credit === 'Approved' && (level === 'Honors' || level === 'AP');
+      const bonus = credit === 'Approved' && ['Honors', 'AP', 'Accelerated'].includes(level);
       if (included) {
         weightedSum += value + (bonus && value >= scale.C ? 1 : 0);
         weightedCount++;
