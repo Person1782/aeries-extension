@@ -37,10 +37,20 @@ The defaults use subject names and abbreviations. Math starts red, English blue,
 Select one term on the dashboard or Gradebook Summary. Open **GPA calculator** beside the estimates. The preview includes sample AP and Honors classes.
 
 - **Unweighted GPA** counts each class with a posted letter grade once. A−, A and A+ each count as 4.0. Missing letters, pass/fail marks like P and NP, and percentages without letters are skipped. An F counts as zero. Your school transcript gives your official GPA. See the [FUSD grading scale](https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8).
-- **UC/CSU weighted** is a term estimate. Check the guessed level for each class. AP starts as **Approved**. For Honors, choose **Approved** if your school lists it for honors credit. A, B and C earn one extra grade point in approved classes. D and F earn none. Choose **Exclude** for courses outside A–G, the college prep course list. This affects only the weighted estimate.
+- **UC/CSU weighted** is a term estimate. Check the school at the top of the calculator. The extension looks up the course code, name or abbreviation for that campus. Changing the school recalculates the estimate. A class can be called Honors at school and still receive standard UC credit.
+- **Approved** adds one for A, B or C. D and F earn no bonus. **Standard** counts the letter grade alone. **Exclude** leaves the class out of the weighted estimate, for example when the district lists PE as outside A–G (college prep courses).
+- **Review** means the name, code, year or credit could not be confirmed. These classes count as Standard for now. Use the school's UC course list link to check, then choose the level and credit. **Use default** clears your choice for that class. If no campus is detected, select one before relying on the weighted number.
 - This estimate uses the selected term and does not apply admissions limits or check eligibility. [UC](https://admission.universityofcalifornia.edu/admission-requirements/first-year-requirements/gpa-requirement.html) and [CSU](https://www.calstate.edu/apply/gpa-calculator) use different rules for which semesters count.
 - **What if** lets you try a grade without changing Aeries. The suggestion compares raising each current grade to an A. It picks the biggest unweighted increase and uses the weighted increase to break a tie. **Reset grades**, closing the calculator or pressing **Escape** discards the trial grades.
-- `reader.js` reads letters from Aeries. `gpa.js` converts them to numbers and averages them. Change the `scale` at the top to adjust the values. `view.js` and `gradebook.css` show the results. `tracking.js` saves only the calculator’s level and credit choices locally for each identifiable student, term and class. The calculator sends nothing over the network.
+- `reader.js` reads letters, course codes and the school when visible. `courses.js` matches the class to the school list. `gpa.js` converts letters to numbers and averages them. Change `scale` there to adjust the values. `view.js` and `gradebook.css` display the results. `tracking.js` keeps the school choice and manual corrections on this browser, separated by student, school year and class when those details are available.
+
+### Course lists
+
+The bundled `catalog.js` contains 344 listings from the [FUSD high school directory](https://fremontusd.com/catalog-images/fusd-hs-catalog.html) and 1,139 course entries across [UC's nine Fremont school lists](https://hs-articulation.ucop.edu/agcourselist/institution/358/schools) for 2026–27. A course offered at several schools has an entry at each. The extension does its matching locally on the dashboard and Gradebook Summary. It never sends student data to the catalog providers.
+
+Only a match on the selected school's UC list can automatically add the bonus. When the year is missing, the calculator uses the bundled year shown in the panel. A different year, a teacher's custom title or conflicting entries may require manual review. No catalog can predict every name a teacher might use.
+
+To refresh the bundled data as a maintainer, check the schools and academic year in `scripts/update-catalog.py`, then run `python3 scripts/update-catalog.py` with curl available. This downloads the public sources only. Review the changes to `catalog.js`, check changed counts and conflicts in `tests/catalog.test.js`, and run the tests. Students do not need to run this script.
 
 ## Category volatility
 

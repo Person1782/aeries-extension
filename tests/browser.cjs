@@ -124,10 +124,13 @@ function detail(changed = false) {
     const beforeGpa = requests.length;
     await click('GPA calculator');
     assert.match(await text('.gpa-tip'), /Art.*1\.33/);
+    assert.equal(await p.locator('#gpa-school').inputValue(), '');
+    assert.equal(await p.locator('#gpa-school option').count(), 10);
     await changeGpa('level-0', 'Honors');
     assert.deepEqual(await gpas('dialog'), ['2.33', '2.33']);
     await changeGpa('credit-0', 'Approved');
     await changeGpa('level-5', 'AP');
+    await changeGpa('credit-5', 'Approved');
     assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']); // F earns no bonus.
     await changeGpa('mark-5', 'C-');
     assert.deepEqual(await gpas('dialog'), ['3.00', '3.67']);
@@ -152,9 +155,65 @@ function detail(changed = false) {
     assert.equal(await p.locator('#gpa-credit-0').inputValue(), 'Approved');
     assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
     await click('Close');
+    console.log('Local GPA choices, minus grades, scenario reset and no network calls OK');
+    // The same abbreviation can have different UC credit across schools.
+    const sampleCourses = summary(false).replace(student,
+      '<span class="StudentName">Catalog student</span><span>American High School - Grade 10</span><span class="SchoolYear">2026–27</span>')
+      .replace('English 1-A', 'Alg2PreCalc-Acc').replace('Math', 'E10H 26-27')
+      .replace('History', 'AP Wld Hist').replace('Physics', 'Comp Intg Manf')
+      .replace('>Test</div>', '>Section 4</div><span class="CourseNumber">31181</span>').replace('>Art<', '>PE 10<');
+    const catalogUrl = base + 'GradebookSummary.aspx?catalog';
+    await p.route(catalogUrl, route => route.fulfill({ contentType: 'text/html', body: sampleCourses }));
+    await p.goto(catalogUrl);
+    await click('GPA calculator');
+    const value = name => p.locator('#gpa-' + name).inputValue();
+    assert.equal(await value('school'), 'AHS');
+    assert.equal(await value('level-0'), 'Accelerated');
+    assert.equal(await value('credit-1'), 'Standard');
+    assert.equal(await value('level-1'), 'Honors');
+    assert.equal(await value('credit-2'), 'Approved');
+    assert.equal(await value('credit-4'), 'Approved');
+    assert.equal(await value('credit-5'), 'Exclude');
+    assert.equal(await value('credit-3'), 'Review');
+    await changeGpa('credit-3', 'Standard');
+    assert.equal(await value('credit-3'), 'Standard');
+    assert.deepEqual(await gpas(), ['2.33', '4.50']);
+    const reads = requests.length;
+    await changeGpa('credit-0', 'Standard');
+    await changeGpa('school', 'IHS');
+    assert.deepEqual(await gpas(), ['2.33', '4.50']);
+    await changeGpa('school', 'KHS');
+    assert.equal(await value('credit-0'), 'Review');
+    assert.deepEqual(await gpas(), ['2.33', '4.00']);
+    await changeGpa('school', 'IHS');
+    assert.equal(requests.length, reads);
+    await p.reload();
+    await click('GPA calculator');
+    assert.equal(await value('school'), 'IHS');
+    await changeGpa('school', 'AHS');
+    assert.equal(await value('credit-0'), 'Standard');
+    assert.equal(await value('credit-3'), 'Standard');
+    await click('Use default for Alg2PreCalc-Acc');
+    assert.equal(await value('credit-0'), 'Approved');
+    assert.deepEqual(await gpas(), ['2.33', '4.50']);
+    await changeGpa('school', 'MSJHS');
+    await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'New catalog student'; });
+    await p.locator('dialog').waitFor({ state: 'hidden' });
+    await click('GPA calculator');
+    assert.equal(await value('school'), 'AHS');
+    // A dashboard without a school label can still use its signed-in summary.
+    await p.route(base + 'GradebookSummary.aspx', route => route.fulfill({
+      contentType: 'text/html',
+      body: sampleCourses.replace('Catalog student', 'Sample student'),
+    }), { times: 1 });
+    await goto('Dashboard');
+    await click('GPA calculator');
+    assert.equal(await value('school'), 'AHS');
+    assert.deepEqual(await gpas(), ['2.33', '4.50']);
+    assert.match(await p.locator('.gpa-school a').getAttribute('href'), /366;academicYearId=30$/);
+    console.log('School detection, code lookup, school-specific credit, saved overrides and local reset OK');
     await goto('Dashboard');
     await p.locator('.course').first().waitFor();
-    console.log('Local GPA choices, minus grades, scenario reset and no network calls OK');
     const names = () => p.locator('.course .stretch').allTextContents();
     const initial = await names();
     assert.equal(await p.locator('.course[title], .course[draggable]').count(), 0);
