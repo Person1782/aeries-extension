@@ -142,7 +142,7 @@ const GradeView = (() => {
           return `<div class="course" data-course="${i}">
           <div class="course-name">${button('course:' + i, e(c.name), 'stretch')}<small class="details">${details.map(t => `<span>${e(t)}</span>`).join('')}</small></div>
           <div class="counts">${c.count ? button('unread:' + i, c.count + ' new', 'new-btn') : ''}
-          ${button('missing:' + i, c.missing != null ? c.missing + ' missing' : '— missing', 'missing-btn', c.missing == null ? 'Missing count unavailable' : 'View missing work')}</div>
+          ${button('missing:' + i, c.missing != null ? c.missing + ' missing' : '— missing', c.missing > 0 ? 'missing-btn has-missing' : 'missing-btn', c.missing == null ? 'Missing count unavailable' : 'View missing work')}</div>
           <div class="score">${grade}${change ? `<small><span class="previous">From ${pct(c.last)} </span>${delta(c.percent - c.last)}</small>` : ''}</div>
           ${badge(c.mark) || '<span class="mark"></span>'}</div>`;
         })
