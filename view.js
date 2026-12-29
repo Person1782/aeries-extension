@@ -199,7 +199,8 @@ const GradeView = (() => {
         ${saveError ? '<small role="alert">Could not save your choices.</small>' : ''}
         <div class="gpa-tip">${suggestion}</div>
         <div class="gpa-row muted"><span>Class</span><span>Level</span><span>UC/CSU</span><span>What if</span></div>
-        ${controls}`;
+        ${controls}
+        <small>Pluses and minuses don’t affect your GPA at FUSD.</small>`;
     }
     function updateGpa(focus, saving) {
       saving?.catch(() => {

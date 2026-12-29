@@ -212,7 +212,7 @@ function detail(changed = false) {
     assert.match(await text('.gpa-school'), /American High School/);
     assert.equal(await p.locator('.gpa-school a').count(), 2);
     assert.match(await p.getByRole('link', { name: 'FUSD grade scale' }).getAttribute('href'), /fremontunified[.]org/);
-    assert.equal(await p.locator('#gpa-panel > small').count(), 0);
+    assert.equal(await text('#gpa-panel > small'), 'Pluses and minuses don’t affect your GPA at FUSD.');
     const defaults = p.locator('[data-action^="gpa-auto:"]');
     await click('Use default for Comp Intg Manf');
     assert.equal(await defaults.count(), 0);

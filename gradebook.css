@@ -870,7 +870,7 @@
 }
 .gpa-row b { font-weight: 600; }
 .gpa-row.muted { font-size: 13px; font-weight: 500; }
-.gpa-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.gpa-row + small { margin-top: 10px; }
 @container gradebook (max-width: 430px) {
   .gpa-open {
     display: flex;
