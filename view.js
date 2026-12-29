@@ -1,5 +1,7 @@
 const GradeView = (() => {
   const { round, percent, calculate } = GradeMath;
+  const MEDIUM_VOLATILITY = 5; // Percent of the category, inclusive.
+  const HIGH_VOLATILITY = 10;
   const e = v =>
     String(v ?? '')
       .replaceAll('&', '&amp;')
@@ -9,6 +11,18 @@ const GradeView = (() => {
       .replaceAll("'", '&#39;');
   const num = v => (Number.isFinite(v) ? String(round(v)) : '—');
   const pct = v => (Number.isFinite(v) ? num(v) + '%' : '—');
+  function volatilityTip({ current, upcoming }) {
+    if (upcoming.fragility === null) return 'Needs at least 3 assignments with possible points.';
+    const row = (label, v) => `<tr><td>${label} (${v.count})</td>${v.fragility === null
+      ? '<td colspan="3">Need 3 graded</td>'
+      : `<td>${num(v.avgAssignmentPoints)} / ${num(v.possible)}</td><td>${pct(v.fragility)}</td><td>${pct(v.classImpact)}</td>`}</tr>`;
+    const changed = current.count !== upcoming.count || current.classImpact !== upcoming.classImpact;
+    return `Volatility = 100% ÷ assignment count.
+      <table><tr><th>Work</th><th>Avg / Total</th><th>Category</th><th>Class</th></tr>
+        ${row('Graded', current)}
+        ${changed ? row('With ungraded', upcoming) : ''}
+      </table>`;
+  }
   const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
   function date(v) {
     const time = v && Date.parse(v + 'T12:00:00');
@@ -381,6 +395,7 @@ const GradeView = (() => {
         ${book.weighted ? `<span class="weight">${draft ? numberField('weight:' + gi, g.weight, g.name + ' weight') + '% of grade' : editable('weight:' + gi, pct(g.weight) + ' of grade', g.name + ' weight')}</span>` : ''}
         ${draft && !g.added && g.weight !== book.groups[gi].weight ? button('reweight:' + gi, icon('undo'), 'link', 'Reset weight') : ''}
         ${ruleCount ? button('rules:' + gi, ruleCount + (ruleCount === 1 ? ' rule' : ' rules') + icon('down'), 'link') : ''}
+        <div data-volatility="${gi}"></div>
         </div><span class="subtotal">${num(show.earned)}/${num(show.possible)}</span>
         <strong>${pct(show.percent)}</strong></div>
         ${draft && g.rule?.differs && !issue ? dropChoice(g, gi) : ''}
@@ -474,8 +489,22 @@ const GradeView = (() => {
       return `<dialog closedby="any"><div class="toolbar"><h2>${title}</h2><i></i>${button('close', icon('close'), 'link', 'Close')}</div>${body}</dialog>`;
     }
 
+    function updateVolatility(calc) {
+      const values = GradeMath.fragility(current(), calc);
+      const peak = Math.max(...values.map(v => v.current.fragility ?? 0));
+      for (const slot of root.querySelectorAll('[data-volatility]')) {
+        const i = slot.dataset.volatility;
+        const value = values[i].current.fragility;
+        const level = value >= HIGH_VOLATILITY ? 'High' : value >= MEDIUM_VOLATILITY ? 'Medium' : 'Low';
+        const label = value === null ? 'Not enough data' : level + ' volatility';
+        slot.innerHTML = `<button type="button" class="volatility${value === peak ? ' peak' : ''}" aria-describedby="vol-${i}">${label}</button>
+          <div role="tooltip" id="vol-${i}">${volatilityTip(values[i])}</div>`;
+      }
+    }
+
     // Most keystrokes only change one row, the totals and the other rows' impacts.
     function updateScores(editing, calc) {
+      updateVolatility(calc);
       root.querySelector('.course-info').remove();
       root.querySelector('.overview').outerHTML = overview(calc, '');
       for (const input of root.querySelectorAll('input[id^="score:"]')) {
@@ -522,6 +551,7 @@ const GradeView = (() => {
         body +
         (modal ? panel() : '');
       colors.paint();
+      if (book && !prefs.original) updateVolatility(calc);
       if (!book && !prefs.original) bindOrder(root.querySelector('.glass'));
       if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {
