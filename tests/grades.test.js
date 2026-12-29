@@ -1,10 +1,61 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { calculate, impact, scoreForImpact, prepare, parseRule, history, round, letter } = require('../grades.js');
+const { calculate, fragility, impact, scoreForImpact, prepare, parseRule, history, round, letter } = require('../grades.js');
 const row = (score, max = 100, factor = 1) => ({ score, max, factor });
 const group = (weight, ...rows) => ({ name: 'Tests', weight, rows });
 const book = (...groups) => ({ weighted: true, groups });
 const grade = b => calculate(b).percent;
+
+test('volatility uses possible points, independent of scores earned', () => {
+  const homework = group(25, ...Array.from({ length: 100 }, () => row(0, 10)));
+  const classwork = group(75, ...Array.from({ length: 10 }, () => row(10, 10)));
+  const b = book(homework, classwork);
+  const result = fragility(b);
+  assert.deepEqual(result[0].current,
+    { count: 100, possible: 1000, avgAssignmentPoints: 10, fragility: 1, classImpact: 0.25 });
+  assert.deepEqual(result[1].current,
+    { count: 10, possible: 100, avgAssignmentPoints: 10, fragility: 10, classImpact: 7.5 });
+  homework.rows.forEach(r => r.score = 9);
+  assert.deepEqual(fragility(b), result);
+});
+
+test('three qualifying assignments are needed for each estimate separately', () => {
+  const g = group(0, row(0, 5), row(-2, 10), row(null, 10, 1.5), row(null, null),
+    row(5, 0), row(0, 20, 0), { ...row(10), excluded: true }, { ...row(null), excluded: true });
+  const [{ current, upcoming }] = fragility(book(g));
+  assert.equal(current.count, 2);
+  assert.equal(current.fragility, null);
+  assert.equal(current.classImpact, null);
+  assert.deepEqual(upcoming,
+    { count: 3, possible: 30, avgAssignmentPoints: 10, fragility: 100 / 3, classImpact: 0 });
+  assert.equal(fragility(book(group(100, row(3, 0))))[0].upcoming.fragility, null);
+});
+
+test('total-points class impact includes other categories and their ungraded work', () => {
+  const b = { weighted: false, groups: [
+    group(null, row(5, 10), row(6, 10, 2), row(8, 30), row(null, 20)),
+    group(null, row(50, 40), row(null, 80)),
+  ] };
+  const [{ current, upcoming }] = fragility(b);
+  assert.equal(current.avgAssignmentPoints, 20);
+  assert.equal(current.classImpact, 20);
+  assert.equal(upcoming.fragility, 25);
+  assert.equal(upcoming.classImpact, 10);
+});
+
+test('drops remove the assignment and its points, replacements keep both', () => {
+  const g = group(100, row(0, 40), row(10, 10), row(8, 10), row(9, 10), row(null, 10));
+  g.rule = { count: 1, replace: 'nothing' };
+  const copy = structuredClone(g);
+  const [result] = fragility(book(g));
+  assert.equal(result.current.count, 3);
+  assert.equal(result.current.possible, 30);
+  assert.equal(result.upcoming.possible, 40);
+  assert.deepEqual(g, copy);
+  g.rule.replace = 'average score';
+  assert.equal(fragility(book(g))[0].current.fragility, 25);
+  assert.equal(fragility(book(g))[0].current.possible, 70);
+});
 
 test('editing impact keeps other edits, weights, multipliers and the original row intact', () => {
   const original = row(8, 10, 2);

@@ -81,6 +81,42 @@ const GradeMath = (() => {
     return { groups, percent: percent(earned, possible) };
   }
 
+  // One average assignment's share of the available points, regardless of the score earned.
+  function fragility(book, calc = calculate(book)) {
+    const groups = book.groups.map((g, i) => {
+      const dropped = g.rule?.replace === 'nothing' ? new Set(calc.groups[i].affected) : null;
+      let count = 0, possible = 0, pending = 0, pendingPoints = 0;
+      for (const row of g.rows) {
+        const points = row.max * (row.factor ?? 1);
+        if (row.excluded || dropped?.has(row) || !Number.isFinite(points) || points <= 0) continue;
+        if (Number.isFinite(row.score)) {
+          count++;
+          possible += points;
+        } else if (row.score == null) {
+          pending++;
+          pendingPoints += points;
+        }
+      }
+      return { count, possible, pending, pendingPoints };
+    });
+    // Even a category too small to rate contributes points to an unweighted class.
+    const classTotal = groups.reduce((sum, g, i) => sum + g.possible + (book.groups[i].offset?.possible ?? 0), 0);
+    const futureTotal = groups.reduce((sum, g) => sum + g.pendingPoints, classTotal);
+    function estimate(count, possible, allPoints, weight) {
+      if (count < 3) return { count, possible, fragility: null, classImpact: null };
+      const share = book.weighted ? weight / 100 : possible / allPoints;
+      const fragility = 100 / count;
+      return {
+        count, possible, avgAssignmentPoints: possible / count, fragility,
+        classImpact: book.weighted && !Number.isFinite(weight) ? null : fragility * share,
+      };
+    }
+    return groups.map(({ count, possible, pending, pendingPoints }, i) => ({
+      current: estimate(count, possible, classTotal, book.groups[i].weight),
+      upcoming: estimate(count + pending, possible + pendingPoints, futureTotal, book.groups[i].weight),
+    }));
+  }
+
   // Consecutive drops using the same ranking remove the next lowest scores.
   function resolveRule(group) {
     const rules = group.rules.map(parseRule);
@@ -253,6 +289,7 @@ const GradeMath = (() => {
     letter,
     parseRule,
     calculate,
+    fragility,
     prepare,
     impact,
     scoreForImpact,
