@@ -32,6 +32,16 @@ No build step, account setup or package installation is needed to run the extens
 
 The defaults use subject names and abbreviations. Math starts red, English blue, science green, history orange and world languages purple. These are starting choices informed by [The JAMS Journal](https://resources.finalsite.net/images/v1759248179/smmusdorg/tm5r25xodthhzametuvo/jamsjournal0625.pdf#page=10), [The Johnsonian](https://mytjnow.com/2020/09/16/what-color-is-english/) and [The Prowler](https://qohsjournalism.wordpress.com/what-color-is-each-subject-according-to-qo/). Individual schools disagree. Engineering starts teal, arts pink, PE gold and unrecognized courses indigo.
 
+## Category volatility
+
+Hover over a volatility label or focus it with **Tab**. The highest current volatility is highlighted. Low is below 5%, Medium starts at 5%, and High starts at 10%. Change `MEDIUM_VOLATILITY` and `HIGH_VOLATILITY` at the top of `view.js` to adjust those limits.
+
+Volatility measures the share of a category held by one average-sized assignment. For 10 assignments worth 100 points together, the average is 10 points. That's 10% of the category. If the category is worth 25% of the class, its class impact is 2.5%. In a total-points class, the same 10 points are divided by the whole class's possible points. The actual change from a new zero depends on your grade and whether that assignment is already in the total.
+
+- `grades.js` divides the average possible points by the category total. This simplifies to 100% divided by the assignment count. A graded zero counts. Excused work, dropped rows and zero-point extra credit stay out. Multipliers change the possible points. Replaced scores still count.
+- **Graded** uses the listed assignments that count now. **With ungraded** also counts blank scores with known positive point values, keeping current drops fixed. It appears when the numbers differ. Each estimate needs at least three counting assignments.
+- `view.js` updates the labels when you edit. Searching and sorting leave the calculation alone. `gradebook.css` keeps the labels small and shows the breakdown on hover or focus. Everything is calculated locally.
+
 ## Confidence and privacy
 
 The dashboard can read the signed-in Aeries summary. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.

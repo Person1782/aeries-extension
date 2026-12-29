@@ -423,15 +423,46 @@ function detail(changed = false) {
     assert.match(await text('.rowname'), /Geometry/);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     console.log('In-place switching, settings, restricted pages and unsupported gradebook fallback OK');
+    // Keep categories in Aeries order as we cross both volatility cutoffs.
+    const counts = [21, 20, 10, 2];
+    const totals = counts.map(n =>
+      `<tr><td>Set ${n}</td><td>25</td><td>${9 * n}</td><td>${10 * n}</td><td>90%</td></tr>`).join('');
+    const work = counts.flatMap(n => Array.from({ length: n }, (_, i) =>
+      `<div class="Card"><div class="TextHeading">Work ${i}</div>
+       <div class="TextSubSectionCategory">Set ${n}</div><div class="RightSide">9 / 10</div></div>`)).join('');
+    await p.route('**/GradebookDetails.aspx?volatility', route => route.fulfill({
+      contentType: 'text/html',
+      body: main(`${select}<div id="ctl00_MainContent_subGBS_assignmentsView">
+        <table><tr><th>Category</th><th>Weight</th><th>Points</th><th>Max</th><th>Perc</th></tr>
+        ${totals}<tr><td>Total</td><td></td><td>477</td><td>530</td><td>90%</td></tr></table>${work}</div>`),
+    }), { times: 1 });
+    await p.goto(base + 'GradebookDetails.aspx?volatility');
+    const labelsByCategory = p.locator('.volatility');
+    await labelsByCategory.first().waitFor();
+    assert.deepEqual(await labelsByCategory.allInnerTexts(),
+      ['Low volatility', 'Medium volatility', 'High volatility', 'Not enough data']);
+    assert.equal(await text('.volatility.peak'), 'High volatility');
+    await labelsByCategory.nth(2).hover();
+    const tip = p.locator('[role=tooltip]:visible');
+    assert.match(await tip.innerText(), /100% ÷ assignment count[\s\S]*10%\s+2\.5%/);
+    await p.mouse.move(2, 2);
+    assert.equal(await tip.count(), 0);
+    await labelsByCategory.last().focus();
+    assert.match(await tip.innerText(), /at least 3/);
+    console.log('Volatility levels, highlight, hover and keyboard focus OK');
     await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
     const columns = () => p.locator('.headings').first().evaluate(row =>
       Array.from(row.children, cell => cell.getBoundingClientRect().x));
     const initialColumns = await columns();
     const active = () => p.locator('.ae').evaluate(el => el.getRootNode().activeElement?.id);
     const firstRow = p.locator('.line:not(.headings)').first();
+    const homeworkTip = p.locator('[role=tooltip]').first();
+    assert.match(await homeworkTip.textContent(), /Graded \(7\).*14\.29%.*3\.57%/);
+    assert.match(await homeworkTip.textContent(), /With ungraded \(10\).*10%.*2\.5%/);
     await firstRow.locator('.due').click();
     assert.equal(await active(), 'score:0:0');
     await p.keyboard.type('13');
+    assert.match(await homeworkTip.textContent(), /Graded \(8\).*12\.5%/);
     await firstRow.locator('.score-box > span').click();
     await p.keyboard.type('16');
     assert.equal(await firstRow.locator('.percent').innerText(), '80%');
