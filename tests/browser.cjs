@@ -444,7 +444,7 @@ function detail(changed = false) {
     assert.equal(await text('.volatility.peak'), 'High volatility');
     await labelsByCategory.nth(2).hover();
     const tip = p.locator('[role=tooltip]:visible');
-    assert.equal(await tip.innerText(), 'Fewer assignments mean each one counts more.');
+    assert.equal(await tip.innerText(), 'Fewer assignments mean each one counts more. We use the average point value of assignments in this category.');
     assert.equal(await labelsByCategory.evaluateAll(labels => new Set(labels.map(el => getComputedStyle(el).color)).size), 1);
     await p.mouse.move(2, 2);
     assert.equal(await tip.count(), 0);
