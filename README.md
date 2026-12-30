@@ -44,7 +44,7 @@ Saved drafts stay in this browser profile. Aeries needs to identify the student,
 
 ## GPA calculator
 
-The dashboard and Gradebook Summary show **Cumulative GPA** automatically. Click the number for a breakdown by term. Choose **Term GPA** to see the selected term’s estimates and try different grades. You can switch terms inside the calculator without changing the class list. The preview includes sample transcript records, AP and Honors classes.
+The dashboard, Gradebook Summary and each class show **Cumulative GPA**. In a class it stays beside the term and period as you scroll and edit. Click the number for a breakdown by term. From the class list, choose **Term GPA** to see the selected term’s estimates and try different grades. You can switch terms inside the calculator without changing the class list. The preview includes sample transcript records, AP and Honors classes.
 
 - **Cumulative GPA** uses final letter grades on your Aeries transcript for grades 9–12. Middle school, current gradebook scores and what-if changes stay out of this estimate. Your term selection doesn’t change it.
 - The cumulative estimate uses the 4.0 scale without honors bonuses. A 10-credit course counts twice as much as a 5-credit course. An F contributes zero grade points and its attempted credits still count. The calculator skips courses with no attempted credits and follows the [Aeries repeat codes](https://support.aeries.com/support/solutions/articles/14000071849-adding-editing-a-student-s-transcript). Your official GPA may differ if the school applies [additional rules](https://support.aeries.com/support/solutions/articles/14000080546-gpa-calculation) that the transcript page doesn’t show.
@@ -76,7 +76,7 @@ Volatility measures the share of a category held by one average-sized assignment
 
 ## Confidence and privacy
 
-The dashboard can read the signed-in Aeries summary. Enhanced dashboard and Gradebook Summary views automatically request your transcript from the same portal. The extension calculates the estimate in the tab without saving your transcript. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.
+The dashboard can read the signed-in Aeries summary. The enhanced Dashboard, Gradebook Summary and Gradebook Details views automatically request your transcript from the same portal. The extension calculates the estimate in the tab without saving your transcript. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.
 
 Local tracking starts on the first readable class visit. Reopening the class compares its assignments and marks to the last observation. The dashboard reflects the most recent class check. Each browser profile has separate history. There is no sync across Chromebooks. Class colors are local preferences keyed by student, class, term and period. They also work when tracking was previously disabled. Missing student or class details, duplicate assignment identifiers or an incomplete list can suspend comparisons.
 

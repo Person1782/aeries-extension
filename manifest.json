@@ -1,13 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Aeries Enhanced",
-  "version": "0.1.32",
+  "version": "0.1.33",
   "description": "Explore your Fremont Unified Aeries grades, try score changes, and estimate your term and cumulative GPA.",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage"],
   "background": { "service_worker": "storage.js" },
   "options_ui": { "page": "preview.html", "open_in_tab": true },
   "content_scripts": [
+    {
+      "matches": ["https://fremontusd.aeries.net/student/GradebookDetails.aspx*"],
+      "js": ["gpa.js"],
+      "run_at": "document_end"
+    },
     {
       "matches": [
         "https://fremontusd.aeries.net/student/Dashboard.aspx*",

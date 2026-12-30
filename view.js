@@ -162,6 +162,13 @@ const GradeView = (() => {
       if (slot) slot.innerHTML = gpaOverview();
     }
     function gpaOverview() {
+      if (book) {
+        if (cumulative === null)
+          return button('retry-gpa', 'Cumulative GPA · Retry', '', 'Retry cumulative GPA');
+        if (!cumulative?.credits)
+          return cumulative?.credits === 0 ? 'No high school GPA yet' : 'Cumulative GPA …';
+        return button('cumulative', `Cumulative GPA <strong>${cumulative.gpa.toFixed(2)}</strong>${icon('right')}`, 'gpa-total');
+      }
       const heading = '<b>Cumulative GPA</b>';
       if (cumulative === null)
         return heading + `<small>Transcript unavailable. ${button('retry-gpa', 'Try again', 'link')}</small>`;
@@ -353,7 +360,8 @@ const GradeView = (() => {
       return `<div class="overview${draft ? ' editing' : ''}">
         <div class="who">
           <h1 title="${e(b.name)}"><span>${e(b.name)}</span>${picker}</h1>
-          <div class="details">${e([b.term || 'Term not shown', periodName(b.period)].filter(Boolean).join(' · '))}</div>
+          <div class="details"><span>${e([b.term || 'Term not shown', periodName(b.period)].filter(Boolean).join(' · '))}</span>
+            <span id="gpa-overview" role="status">${gpaOverview()}</span></div>
         </div>
         <div class="numbers">
           <div><div class="big">${badge(b.mark)}${pct(b.percent)}</div><small>${draft ? 'Actual' : 'Overall grade'}</small></div>
@@ -746,10 +754,8 @@ const GradeView = (() => {
         if (ev.newState === 'open') list.innerHTML = draftMenu();
       };
       if (book && !prefs.original) updateVolatility(calc);
-      if (!book && !prefs.original) {
-        bindOrder(root.querySelector('.glass'));
-        if (cumulative === undefined) loadCumulative();
-      }
+      if (!book && !prefs.original) bindOrder(root.querySelector('.glass'));
+      if (!prefs.original && cumulative === undefined) loadCumulative();
       if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));

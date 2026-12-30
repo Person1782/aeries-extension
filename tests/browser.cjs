@@ -460,9 +460,23 @@ function detail(changed = false) {
     await p.getByText('85%', { exact: true }).waitFor();
     await p.locator('.gpa-total').waitFor();
     const beforeDetail = transcripts();
+    const classTranscript = Promise.withResolvers();
+    await p.route(base + 'Transcripts.aspx', classTranscript.resolve, { times: 1 });
     await click('English 1-A');
     await p.locator('.big').first().waitFor();
-    assert.equal(transcripts(), beforeDetail);
+    await click('Edit');
+    const score = p.locator('input[id^="score:"]').first();
+    await score.fill('83');
+    await (await classTranscript.promise).fallback();
+    assert.equal(await total(), '2.00');
+    assert.equal(await score.inputValue(), '83');
+    assert.ok(await score.evaluate(input => input.matches(':focus')));
+    await breakdown();
+    assert.deepEqual(await gpas(), ['2.00']);
+    await click('Close');
+    assert.match(await text('.big.blue'), /83%/);
+    await click('Done');
+    assert.equal(transcripts(), beforeDetail + 1);
     await checkWidth();
     assert.ok(await p.locator('[id$="_dlGN"]').isHidden());
     assert.match(await text('h1'), /English 1-A/);
@@ -498,6 +512,8 @@ function detail(changed = false) {
     assert.equal(await letterColor('.big:not(.blue) .mark'), actualColor);
     assert.match(await text('.big.blue'), /75%/);
     assert.equal(await text('.big.blue .mark'), 'C');
+    assert.equal(await total(), '2.00');
+    assert.equal(transcripts(), beforeDetail + 1); // Score edits reuse the transcript totals.
     await checkWidth();
     await click('Original');
     assert.ok(await p.locator('[id$="_dlGN"]').isVisible());
@@ -505,7 +521,6 @@ function detail(changed = false) {
     await click('Enhanced');
     await click('Reset all');
     assert.match(await text('.big.blue'), /90%/);
-    const score = p.locator('input[id^="score:"]').first();
     await score.fill('77');
     await choose(p, 'Change class color');
     await p.locator('#customColor').fill('#285381');
@@ -629,6 +644,8 @@ function detail(changed = false) {
     assert.equal(await accent(overview), '#3169d9');
     assert.doesNotMatch(await text('.metrics'), /\+5%/);
     assert.equal(await drafts.count(), 0);
+    await p.getByRole('button', { name: 'Retry cumulative GPA' }).waitFor();
+    assert.equal(await p.locator('.gpa-total').count(), 0);
     console.log('New assignments, grade changes, read state and student isolation OK');
     await p.evaluate(() => {
       const menu = document.querySelector('[id$="_dlGN"]');
@@ -961,6 +978,11 @@ function detail(changed = false) {
       await p.setViewportSize({ width, height: 560 });
       await finalScore.scrollIntoViewIfNeeded();
       await finalScore.fill('76');
+      assert.equal(await total(), '3.67');
+      assert.ok(await pinned.locator('.gpa-total strong').evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return el.getRootNode().elementFromPoint(rect.x + 2, rect.y + rect.height / 2) === el;
+      }), 'Cumulative GPA stays visible while editing and scrolling');
       assert.equal(await text('.overview .mark'), 'A');
       assert.match(await text('.overview'), /97\.45%/);
       assert.ok((await p.locator('header').boundingBox()).y < 0);

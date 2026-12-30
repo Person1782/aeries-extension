@@ -148,7 +148,7 @@
   line-height: 1.2;
 }
 .ae h1 span,
-.who .details {
+.who .details > :first-child {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -448,9 +448,14 @@
   min-width: 0;
 }
 .ae .who .details {
-  display: block;
   font-size: 14px;
+  align-items: center;
+  gap: 2px 14px;
 }
+.who #gpa-overview button { gap: 4px; }
+.who #gpa-overview strong { font: inherit; font-weight: 650; }
+.who #gpa-overview svg { width: 13px; height: 13px; }
+.who #gpa-overview button:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .numbers {
   display: flex;
   align-items: flex-end;
@@ -1142,16 +1147,8 @@
     padding-block: 12px;
     gap: 10px;
   }
-  .overview.editing .who {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .overview.editing .details {
-    flex-shrink: 0;
-    max-width: 45%;
-  }
+  .overview.editing .details { justify-content: space-between; }
+  .who #gpa-overview svg { display: none; }
   .overview.editing .numbers {
     justify-content: space-between;
     flex-wrap: wrap;
@@ -1229,6 +1226,7 @@
   .assignments:has(#drafts) .new-btn { grid-row: 3; justify-self: start; }
 }
 @container gradebook (max-width: 350px) {
+  .numbers { gap: 3px; }
   .ae .assignments {
     gap: 4px;
   }
