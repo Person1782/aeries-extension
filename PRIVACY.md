@@ -16,7 +16,9 @@ When you use the enhanced Dashboard or Gradebook Summary, the extension automati
 
 The extension uses local browser storage for the latest assignment scores and possible scores, recent changes, grade comparisons, unread markers, and the school year. It stores school and course settings, such as class order, colors, grading-rule preferences, and GPA level and credit corrections. It uses hashed identifiers to match students, courses and assignments across visits. Hashing replaces the original text with a code. These records should still be treated as private.
 
-The extension does not save student names, teacher contact details or assignment text in its grade snapshots. Trial grades and hypothetical assignments stay in the open page. They are never submitted to the school.
+The extension does not save student names, teacher contact details or assignment text in its automatic grade snapshots. Trial grades and hypothetical assignments stay in the open page unless you choose to save a draft. They are never submitted to the school.
+
+You can save up to three drafts per class and term. The extension encrypts drafts in local browser storage. Each draft contains its name and your edits, which can include category names, weights, drop choices, assignment names or IDs, due dates, original and simulated scores, and any assignments or categories you added. Original values help detect changes when you reopen a draft. Use the menu beside a draft to delete it.
 
 The latest comparison replaces the previous snapshot for that class. Other saved records can remain until the extension is removed. The extension does not sync them between browsers. Signing out of Aeries or switching to Original view does not erase them. Use a separate browser profile on a shared device. To delete the extension’s local data, remove Aeries Enhanced from that browser profile. This does not change school records.
 

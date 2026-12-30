@@ -1,5 +1,4 @@
-// Device-local comparisons only. Keep the latest observation, not grade history.
-// No student names, emails, course titles or assignment text go into storage.
+// Device-local preferences, grade comparisons and explicitly saved edits.
 const GradeTracking = (() => {
   const defaults = {
     theme: 'light',
@@ -40,6 +39,27 @@ const GradeTracking = (() => {
   }
 
   const saveColor = (key, value) => value ? local.set({ [key]: value }) : local.remove(key);
+
+  function draftStore(key, saved, isCurrent) {
+    if (!key) return null;
+    return {
+      get items() { return saved?.items || []; },
+      // Check for another open tab's changes before replacing anything.
+      save: items => navigator.locks.request('aeries-enhanced-drafts', async () => {
+        const latest = (await readRecords(key))[key];
+        if (!isCurrent() || items.length > GradeDrafts.limit) throw new Error();
+        if (latest?.version !== saved?.version) {
+          saved = latest;
+          return false;
+        }
+        const next = items.length ? { version: crypto.randomUUID(), items } : null;
+        if (next) await saveRecord(key, next);
+        else await local.remove(key);
+        saved = next;
+        return true;
+      }),
+    };
+  }
 
   // A renamed row with the same school ID remains the same assignment.
   async function observe(book, previous) {
@@ -108,14 +128,17 @@ const GradeTracking = (() => {
     const orderKey = !book && student ? 'order:' + await hash([student]) : null;
     const schoolKey = orderKey && 'gpa-school:' + orderKey;
     const gpaKeys = book ? [] : keys.map(key => key && 'gpa:' + key);
-    const data = await readRecords([orderKey, schoolKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
+    const termStart = book?.dates?.[0] || student?.match(/\|(20\d\d)/)?.[1];
+    const draftKey = book && keys[0] && termStart && 'drafts:' + keys[0] + ':' + termStart;
+    const data = await readRecords([orderKey, schoolKey, draftKey, ...gpaKeys, ...ids, ...dropKeys, ...(enabled ? keys : [])].filter(Boolean));
     const colors = ids.map(key => ({ key, value: data[key] }));
     if (book) {
       const drops = dropKeys.map(key => ({
         useAeries: data[key] !== false,
         save: key && (on => on ? local.remove(key) : local.set({ [key]: false })),
       }));
-      return { colors, drops, track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
+      return { colors, drops, drafts: draftStore(draftKey, data[draftKey], isCurrent),
+        track: await connect(enabled && keys[0], book, data[keys[0]], isCurrent) };
     }
     if (enabled) classes.forEach((c, i) => {
       const saved = data[keys[i]];

@@ -105,6 +105,10 @@
   ];
   const colors = courses.map(() => ({}));
   const order = courses.map((_, i) => i);
+  const drafts = courses.map(() => ({
+    items: [],
+    async save(items) { this.items = items; return true; },
+  }));
   function show(i, filter = 'all', summary = false) {
     const book = courses[i],
       track = book?.track;
@@ -140,6 +144,7 @@
         }))
       ),
       book,
+      drafts: drafts[i],
       track,
       classes: courses,
       order,
