@@ -600,7 +600,7 @@ const GradeView = (() => {
         const level = value >= HIGH_VOLATILITY ? 'High' : value >= MEDIUM_VOLATILITY ? 'Medium' : 'Low';
         const label = value === null ? 'Not enough data' : level + ' volatility';
         const tip = value === null
-          ? 'You need at least three graded assignments.'
+          ? 'No graded assignments count toward this category yet.'
           : 'Fewer assignments mean each one counts more. We use the average point value of assignments in this category.';
         slot.innerHTML = `<button type="button" class="volatility${value === peak ? ' peak' : ''}" aria-describedby="vol-${i}">${label}</button>
           <div role="tooltip" id="vol-${i}">${tip}</div>`;

@@ -99,11 +99,10 @@ const GradeMath = (() => {
       }
       return { count, possible, pending, pendingPoints };
     });
-    // Even a category too small to rate contributes points to an unweighted class.
     const classTotal = groups.reduce((sum, g, i) => sum + g.possible + (book.groups[i].offset?.possible ?? 0), 0);
     const futureTotal = groups.reduce((sum, g) => sum + g.pendingPoints, classTotal);
     function estimate(count, possible, allPoints, weight) {
-      if (count < 3) return { count, possible, fragility: null, classImpact: null };
+      if (!count) return { count, possible, fragility: null, classImpact: null };
       const share = book.weighted ? weight / 100 : possible / allPoints;
       const fragility = 100 / count;
       return {

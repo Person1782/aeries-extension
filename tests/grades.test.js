@@ -19,13 +19,25 @@ test('volatility uses possible points, independent of scores earned', () => {
   assert.deepEqual(fragility(b), result);
 });
 
-test('three qualifying assignments are needed for each estimate separately', () => {
+test('one counted project is the whole category, even with an excused assignment', () => {
+  const g = group(15, row(20, 25), { ...row(null, 10), excluded: true });
+  const [result] = fragility(book(g));
+  assert.equal(result.current.fragility, 100);
+  assert.equal(result.current.classImpact, 15);
+  assert.deepEqual(result.upcoming, result.current);
+  g.rows[0].score = null;
+  const [pending] = fragility(book(g));
+  assert.equal(pending.current.fragility, null);
+  assert.equal(pending.upcoming.fragility, 100);
+});
+
+test('two graded assignments give 50% volatility, with pending work counted separately', () => {
   const g = group(0, row(0, 5), row(-2, 10), row(null, 10, 1.5), row(null, null),
     row(5, 0), row(0, 20, 0), { ...row(10), excluded: true }, { ...row(null), excluded: true });
   const [{ current, upcoming }] = fragility(book(g));
   assert.equal(current.count, 2);
-  assert.equal(current.fragility, null);
-  assert.equal(current.classImpact, null);
+  assert.equal(current.fragility, 50);
+  assert.equal(current.classImpact, 0);
   assert.deepEqual(upcoming,
     { count: 3, possible: 30, avgAssignmentPoints: 10, fragility: 100 / 3, classImpact: 0 });
   assert.equal(fragility(book(group(100, row(3, 0))))[0].upcoming.fragility, null);

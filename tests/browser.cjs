@@ -632,9 +632,9 @@ function detail(changed = false) {
     assert.ok(requests.every(r => r.startsWith('GET ')));
     console.log('In-place switching, settings, restricted pages and unsupported gradebook fallback OK');
     // Keep categories in Aeries order as we cross both volatility cutoffs.
-    const counts = [21, 20, 10, 2];
+    const counts = [21, 20, 10, 2, 1, 0];
     const totals = counts.map(n =>
-      `<tr><td>Set ${n}</td><td>25</td><td>${9 * n}</td><td>${10 * n}</td><td>90%</td></tr>`).join('');
+      `<tr><td>Set ${n}</td><td>${n ? 20 : 0}</td><td>${9 * n}</td><td>${10 * n}</td><td>${n ? '90%' : ''}</td></tr>`).join('');
     const work = counts.flatMap(n => Array.from({ length: n }, (_, i) =>
       `<div class="Card"><div class="TextHeading">Work ${i}</div>
        <div class="TextSubSectionCategory">Set ${n}</div><div class="RightSide">9 / 10</div></div>`)).join('');
@@ -642,14 +642,16 @@ function detail(changed = false) {
       contentType: 'text/html',
       body: main(`${select}<div id="ctl00_MainContent_subGBS_assignmentsView">
         <table><tr><th>Category</th><th>Weight</th><th>Points</th><th>Max</th><th>Perc</th></tr>
-        ${totals}<tr><td>Total</td><td></td><td>477</td><td>530</td><td>90%</td></tr></table>${work}</div>`),
+        ${totals}<tr><td>Total</td><td></td><td>486</td><td>540</td><td>90%</td></tr></table>${work}
+        <div class="Card"><div class="TextHeading">Excused project</div>
+          <div class="TextSubSectionCategory">Set 1</div><div class="RightSide">Excused / 10</div></div></div>`),
     }), { times: 1 });
     await p.goto(base + 'GradebookDetails.aspx?volatility');
     const labelsByCategory = p.locator('.volatility');
     await labelsByCategory.first().waitFor();
     assert.deepEqual(await labelsByCategory.allInnerTexts(),
-      ['Low volatility', 'Medium volatility', 'High volatility', 'Not enough data']);
-    assert.equal(await text('.volatility.peak'), 'High volatility');
+      ['Low volatility', 'Medium volatility', 'High volatility', 'High volatility', 'High volatility', 'Not enough data']);
+    assert.equal(await text('.category:has(.volatility.peak) .category-title'), 'Set 1');
     await labelsByCategory.nth(2).hover();
     const tip = p.locator('[role=tooltip]:visible');
     assert.equal(await tip.innerText(), 'Fewer assignments mean each one counts more. We use the average point value of assignments in this category.');
@@ -657,7 +659,7 @@ function detail(changed = false) {
     await p.mouse.move(2, 2);
     assert.equal(await tip.count(), 0);
     await labelsByCategory.last().focus();
-    assert.match(await tip.innerText(), /at least three/);
+    assert.match(await tip.innerText(), /No graded assignments/);
     console.log('Volatility levels, highlight, hover and keyboard focus OK');
     await p.goto(pathToFileURL(resolve(dir, 'preview.html')).href);
     const columns = () => p.locator('.headings').first().evaluate(row =>
