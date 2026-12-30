@@ -33,7 +33,9 @@ function transcript() {
     ${row('ReadRow_2', [1, '2024–25', 1, '09', 1, '&nbsp;', 'B+', 5, 5])}
     ${row('ReadRow_3', [1, '2024–25', 1, '09', 2, '', 'A−', 2.5, 2.5])}
     ${row('ReadRow_4', [1, '2024–25', 1, '09', 3, 'N', 'D', 5, 0])}
-    </table><table>
+    <tr id="ctl00_subHIS_rptHistories_ctl00_ReadRow_7">
+      <td></td><td id="ctl00_subHIS_rptHistories_ctl00_tdReadRow_7" colspan="18">Section controls</td>
+    </tr></table><table>
     ${row('trHeader', ['Mark', 'Gr', 'Year', 'Tm', 'Atmp', 'RT', 'Comp'])}
     ${row('ReadRow_5', ['F', 10, '2025–26', 'Fall', 5, 'R', 0])}
     ${row('ReadRow_6', ['P', 10, '2025–26', 'Fall', 5, '', 5])}
@@ -205,7 +207,8 @@ function detail(changed = false) {
     const serveTranscript = body => p.route(base + 'Transcripts.aspx', route =>
       route.fulfill({ contentType: 'text/html', body }), { times: 1 });
     for (const body of [transcript().replace('Sample student', 'Another student'), transcript().replace(student, ''), main('Sign in'),
-      transcript().replace('>Gr<', '>Unknown<'), transcript().replace('>2.5<', '>unknown<')]) {
+      transcript().replace('>Gr<', '>Unknown<'), transcript().replace('>2.5<', '>unknown<'),
+      transcript().replace('<td><span>B+</span></td>', '')]) {
       await serveTranscript(body);
       await p.reload();
       await p.getByRole('button', { name: 'Try again' }).waitFor();

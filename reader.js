@@ -86,8 +86,8 @@ const AeriesReader = (() => {
         if (!['year', 'tm', 'gr', 'mark', 'atmp', 'rt'].every(key => columns.includes(key))) return null;
         continue;
       }
-      // Aeries also uses one-cell rows for section titles and controls.
-      if (row.cells.length <= 1 || !row.id.includes('_ReadRow')) continue;
+      // Section controls share the course row ID but span several columns.
+      if (!row.id.includes('_ReadRow') || row.cells.length <= 1 || row.querySelector('[id*="_tdReadRow"]')) continue;
       if (!columns || row.cells.length !== columns.length) return null;
       const field = key => text(row.cells[columns.indexOf(key)]);
       const tm = field('tm');
