@@ -833,6 +833,8 @@
 .gpa-total svg { color: var(--muted); }
 .ae .gpa-total:hover, .ae .gpa-total:hover svg { color: var(--blue); }
 .ae .gpa-strip .link { padding-block: 3px; font-size: 14px; }
+.ae .gpa-strip .term-gpa { flex-direction: column; gap: 0; padding: 0; }
+.term-gpa strong { color: var(--ink); font-size: 21px; font-weight: 600; letter-spacing: -.025em; }
 .gpa-numbers strong {
   font-size: 24px;
   font-weight: 600;

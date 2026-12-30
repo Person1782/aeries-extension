@@ -148,9 +148,15 @@ function detail(changed = false) {
     console.log('Dashboard and restricted URL match OK');
     const gpas = () => p.locator('dialog .gpa-numbers strong').allTextContents();
     const total = () => text('.gpa-total strong');
+    const termValue = () => text('.term-gpa strong');
     const breakdown = () => p.locator('.gpa-total').click();
     const changeGpa = (field, value) => p.locator('#gpa-' + field).selectOption(value);
     assert.equal(await total(), '2.00');
+    assert.equal(await termValue(), '2.33');
+    const numberBox = await p.locator('.term-gpa strong').boundingBox();
+    const labelBox = await p.locator('.term-gpa span').boundingBox();
+    assert.ok(numberBox.y + numberBox.height <= labelBox.y + 1);
+    assert.ok(Math.abs(numberBox.x + numberBox.width / 2 - labelBox.x - labelBox.width / 2) < 1);
     assert.equal(transcripts(), 1);
     assert.equal(await p.locator('main .gpa-numbers').count(), 0);
     const beforeGpa = requests.length;
@@ -175,6 +181,7 @@ function detail(changed = false) {
     assert.deepEqual(await gpas(), ['2.33', '2.67']);
     await changeGpa('mark-5', 'C');
     assert.deepEqual(await gpas(), ['3.00', '3.67']);
+    assert.equal(await termValue(), '2.33'); // Trial grades stay in the calculator.
     await changeGpa('mark-5', 'A');
     assert.doesNotMatch(await text('dialog'), /counts as|reset on close|official GPA|Approved adds/);
     assert.match(await text('.gpa-tip'), /History/);
@@ -375,6 +382,7 @@ function detail(changed = false) {
     }), { times: 2 });
     await p.goto(base + 'GradebookSummary.aspx?terms');
     assert.equal(await total(), '2.00');
+    assert.equal(await termValue(), '2.33');
     const loaded = transcripts();
     await breakdown();
     assert.deepEqual(await gpas(), ['2.00', '12.5']);
@@ -386,10 +394,12 @@ function detail(changed = false) {
     await click('Close');
     assert.equal(await p.locator('#term').inputValue(), '*');
     await p.locator('#term').selectOption('Spring');
+    assert.equal(await termValue(), '—');
     await click('Term GPA');
     assert.equal(await p.locator('#gpa-term').inputValue(), 'Spring');
     await click('Close');
     await p.locator('#term').selectOption('Fall');
+    assert.equal(await termValue(), '2.33');
     await click('Term GPA');
     assert.deepEqual(await gpas(), ['2.33', '2.50']);
     await click('Close');

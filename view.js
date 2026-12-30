@@ -127,6 +127,7 @@ const GradeView = (() => {
         </div></header>`;
     }
     const inTerm = i => term === '*' || env.classes[i].term === term;
+    const selectedTerm = () => term === '*' ? currentTerms[0] ?? terms[0] : term;
     // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
     const guesses = new Map();
     let cumulative, gpaTerm;
@@ -235,6 +236,9 @@ const GradeView = (() => {
     }
     function summary() {
       const visible = order.filter(inTerm);
+      const selected = selectedTerm();
+      const average = GPA.calculate(env.classes.filter(c => c.term === selected)).unweighted;
+      const termValue = average?.toFixed(2) ?? '—';
       const allBlank = visible.map(i => env.classes[i]).every(c => c.percent == null && !c.mark && !c.reason);
       const courses = visible
         .map(i => {
@@ -258,7 +262,8 @@ const GradeView = (() => {
       return `<main class="${env.dashboard ? 'summary' : ''}">${env.dashboard ? '' : `<div class="toolbar">${termPicker()}</div>`}
         ${allBlank ? `<div class="notice">Aeries didn’t show grades for this selection. Try another term or open a class. ${button('retry', 'Retry', 'link')} ${button('original', 'View original', 'link')}</div>` : ''}
         <div class="gpa-strip"><div id="gpa-overview" role="status">${gpaOverview()}</div>
-          ${button('gpa', 'Term GPA', 'link')}</div>
+          ${button('gpa', `<strong>${termValue}</strong><span>Term GPA</span>`, 'link term-gpa', 'Term GPA',
+            `${selected || 'Term'} · Unweighted GPA ${termValue}`)}</div>
         <section class="glass">${courses}</section>
         ${env.dashboard ? button('back', 'View all grades', 'link') : ''}</main>`;
     }
@@ -755,7 +760,7 @@ const GradeView = (() => {
           cumulative = undefined;
           break;
         case 'gpa':
-          gpaTerm = term === '*' ? currentTerms[0] ?? terms[0] : term;
+          gpaTerm = selectedTerm();
           guesses.clear();
           modal = 'gpa';
           break;
