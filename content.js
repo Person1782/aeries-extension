@@ -1,5 +1,5 @@
 (async () => {
-  // Ask before reading any student data or requesting the signed-in summary.
+  // Ask before reading any student data.
   if (!(await chrome.storage.local.get('gradeAccess')).gradeAccess) {
     const host = document.createElement('div');
     const panel = host.attachShadow({ mode: 'open' });
@@ -12,7 +12,7 @@
         a { color:#185cb6 }
       </style>
       <section><strong>Enable Aeries Enhanced?</strong>
-        <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. It saves grade comparisons and preferences in this browser profile. The developer receives no student data.
+        <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. Opening Cumulative GPA reads your transcript without saving it. The extension saves grade comparisons and preferences in this browser profile. The developer receives no student data.
         <a href="https://github.com/Person1782/aeries-extension/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy policy</a></p>
         <button type="button" id="allow">Enable Aeries Enhanced</button>
         <button type="button">Keep original</button>
@@ -36,7 +36,7 @@
     .catch(() => null);
   const dashboard = /Dashboard\.aspx$/i.test(location.pathname);
   const detail = /GradebookDetails\.aspx$/i.test(location.pathname);
-  const student = () => document.querySelector('.StudentName')?.textContent.trim() || '';
+  const student = (doc = document) => doc.querySelector('.StudentName')?.textContent.trim() || '';
   const target = () => document.querySelector(dashboard ? '.classesSection' : '#AeriesFullPageContent');
   const summaryURL = new URL('GradebookSummary.aspx', location.href);
   const request = new URLSearchParams(location.search);
@@ -76,19 +76,23 @@
     parent.prepend(notice);
   }
 
-  // Only the dashboard needs an additional read. Require the district's own summary.
+  async function readPage(url) {
+    const response = await fetch(url, {
+      mode: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error('Could not load the Aeries page.');
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  }
+
   async function classes() {
     let doc = document;
     let list = reader.summary(doc);
     if (!list.length && dashboard) {
-      const response = await fetch(summaryURL, {
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error('Could not load the grade summary.');
-      doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const returned = doc.querySelector('.StudentName')?.textContent.trim();
+      doc = await readPage(summaryURL);
+      const returned = student(doc);
       if (returned && returned !== student()) throw new Error('Student changed.');
       list = reader.summary(doc);
     }
@@ -202,6 +206,12 @@
         filter,
         showOriginal: show => { original.style.display = show ? '' : 'none'; },
         year,
+        transcript: async () => {
+          if (!who || who !== student() || current !== revision) return null;
+          const doc = await readPage(new URL('Transcripts.aspx', location.href));
+          if (student(doc) !== who || who !== student() || current !== revision) return null;
+          return reader.transcript(doc);
+        },
         options: select ? [...select.options].map(o => ({ ...reader.course(o.text), selected: o.selected })) : [],
         open: (i, show) => openClass(list[i], show),
         back: () => location.assign(summaryURL),

@@ -74,6 +74,34 @@ const AeriesReader = (() => {
     return classes;
   }
 
+  // Each transcript section repeats its headings. Gr is the school grade, Mark is the letter.
+  function transcript(doc) {
+    const history = doc.querySelector('[id$="_subHIS_Histories_UpdatePanel"]');
+    if (!history) return null;
+    const records = [];
+    let columns;
+    for (const row of history.querySelectorAll('tr')) {
+      if (row.id.endsWith('_trHeader')) {
+        columns = [...row.cells].map(cell => text(cell).toLowerCase());
+        if (!['year', 'tm', 'gr', 'mark', 'atmp', 'rt'].every(key => columns.includes(key))) return null;
+        continue;
+      }
+      // Aeries also uses one-cell rows for section titles and controls.
+      if (row.cells.length <= 1 || !row.id.includes('_ReadRow')) continue;
+      if (!columns || row.cells.length !== columns.length) return null;
+      const field = key => text(row.cells[columns.indexOf(key)]);
+      const tm = field('tm');
+      records.push({
+        grade: number(field('gr')),
+        term: [field('year'), /^\d+$/.test(tm) ? 'Term ' + tm : tm].filter(Boolean).join(' · '),
+        mark: field('mark'),
+        attempted: number(field('atmp')),
+        repeat: field('rt'),
+      });
+    }
+    return columns ? records : null;
+  }
+
   function course(label) {
     // Split at spaced separators only. The hyphen in "English 1-A" belongs to the course.
     const dates = (label.match(/\d{1,2}\/\d{1,2}\/\d{4}/g) || []).map(date);
@@ -218,5 +246,5 @@ const AeriesReader = (() => {
     const el = doc.querySelector('[id$="_lblSchoolYear"], .SchoolYear, .schoolYear');
     return text(el).match(/\b20\d\d\s*[-–]\s*(?:20)?\d\d\b/)?.[0] || '';
   }
-  return { summary, detail, course, matchOption, find, school, schoolYear };
+  return { summary, transcript, detail, course, matchOption, find, school, schoolYear };
 })();
