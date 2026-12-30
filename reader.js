@@ -94,6 +94,8 @@ const AeriesReader = (() => {
       records.push({
         grade: number(field('gr')),
         term: [field('year'), /^\d+$/.test(tm) ? 'Term ' + tm : tm].filter(Boolean).join(' · '),
+        code: field('crs id'),
+        name: field('course title') || field('crs title') || field('course name') || field('course'),
         mark: field('mark'),
         attempted: number(field('atmp')),
         repeat: field('rt'),
@@ -223,6 +225,7 @@ const AeriesReader = (() => {
     if (!info.name) return null;
     return {
       ...info,
+      code: select.selectedOptions[0].dataset.courseCode || text(find(doc, 'lblCourseNumber')),
       ...overall,
       weighted,
       groups,

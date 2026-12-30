@@ -53,6 +53,40 @@ test('FUSD ignores plus and minus, including the Aeries minus sign', () => {
   assert.equal(GPA.points(' b- '), 3);
 });
 
+const fall = { name: 'History', dates: ['2026-08-11'], term: 'Fall', mark: 'A-' };
+const past = { grade: 9, name: 'History', term: '2025–26 · Term 1', mark: 'A', attempted: 5 };
+
+test('the projected letter adds one unposted semester without changing the transcript GPA', () => {
+  const result = GPA.cumulative(Array(12).fill(past), fall);
+  assert.equal(GPA.project(result, 'A-', 'C+').gpa.toFixed(2), '3.85');
+  assert.equal(GPA.project(result, 'A-', 'F').gpa, 240 / 65);
+  assert.equal(GPA.project(result, 'A-', 'A+'), null);
+  assert.equal(GPA.project(result, 'A-', ''), null);
+  assert.equal(GPA.project(null, 'A-', 'B'), null);
+  assert.equal(result.gpa, 4);
+  assert.equal(result.credits, 60);
+});
+
+test('an existing grade uses that term’s actual credits once, including a posted F', () => {
+  const row = { ...past, term: '2026-2027 · Term 1', attempted: 2.5, mark: 'F' };
+  const result = GPA.cumulative([past, row], fall);
+  assert.equal(GPA.project(result, fall.mark, 'B+').gpa, 27.5 / 7.5);
+  const spring = { ...fall, term: 'Spring', dates: ['2027-01-04'], code: '12345' };
+  const current = { ...row, code: '12345', name: 'Other title', term: '2026–27 · Term 2' };
+  assert.equal(GPA.project(GPA.cumulative([row, current], spring), 'A-', 'C+').gpa, 1);
+  const full = { ...past, name: 'AP World History', term: '2026-27 · Fall' };
+  const history = GPA.cumulative([full, past], { ...fall, name: 'AP Wld Hist' });
+  assert.equal(GPA.project(history, 'A-', 'C+').gpa, 3);
+});
+
+test('an ambiguous or excluded course cannot silently add a second grade', () => {
+  const row = { ...past, term: '2026–27 · Fall', name: '' };
+  const project = (...rows) => GPA.project(GPA.cumulative([past, ...rows], fall), 'A-', 'C+');
+  assert.equal(project(row, row).gpa, 50 / 15);
+  assert.equal(project(row, { ...row, attempted: 10 }).gpa, undefined);
+  assert.equal(project({ ...row, name: 'History', repeat: 'N' }).gpa, undefined);
+});
+
 test('detect course levels without confusing similar names', () => {
   for (const name of ['AP Wld Hist', 'APUSH', 'Advanced Placement Chemistry']) assert.equal(GPA.level(name), 'AP');
   for (const name of ['E10H 26-27', 'Honors Chemistry', 'Engineering H']) assert.equal(GPA.level(name), 'Honors');
