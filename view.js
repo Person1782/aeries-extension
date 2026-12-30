@@ -153,14 +153,37 @@ const GradeView = (() => {
       </div>`;
     }
     function gpaSummary() {
-      if (term === '*' && terms.length > 1) return '<small class="gpa-strip">Choose a term to see GPA estimates.</small>';
+      const cumulative = button('cumulative', 'Cumulative GPA', 'link', 'Cumulative GPA', 'Read grades 9–12 from your Aeries transcript');
+      if (term === '*' && terms.length > 1)
+        return `<div class="gpa-strip"><small>Choose a term to see GPA estimates.</small>${cumulative}</div>`;
       const rows = gpaRows();
       const result = GPA.calculate(rows);
       const needsReview = rows.some(r => r.review && GPA.points(r.mark) != null);
       const check = !school ? ' · Choose school' : needsReview ? ' · Check credit' : '';
       return `<div class="gpa-strip">${gpaNumbers(result)}
         <div class="gpa-open"><small>${result.count ? 'Estimates · ' + result.count + (result.count === 1 ? ' class' : ' classes') : 'No letter grades yet'}${check}</small>
-        ${button('gpa', 'GPA calculator', 'link')}</div></div>`;
+        <div class="gpa-links">${button('gpa', 'GPA calculator', 'link')}${cumulative}</div></div></div>`;
+    }
+    async function showCumulative(dialog) {
+      const records = await env.transcript().catch(() => null);
+      if (!dialog.isConnected || !dialog.open) return;
+      const result = records && GPA.cumulative(records);
+      const panel = dialog.querySelector('#cumulative');
+      if (!result) {
+        panel.innerHTML = `We couldn’t read your full transcript. ${button('cumulative', 'Try again', 'link')}`;
+      } else if (!result.credits) {
+        panel.textContent = 'Your transcript has no high school grades that count toward GPA yet.';
+      } else {
+        const rows = result.terms.map(({ grade, term, credits, points }) =>
+          `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${num(credits)}</td><td>${(points / credits).toFixed(2)}</td></tr>`
+        ).join('');
+        panel.innerHTML = `<div class="gpa-numbers">
+            <div><small>Unweighted estimate</small><strong>${result.gpa.toFixed(2)}</strong></div>
+            <div><small>Attempted credits</small><strong>${num(result.credits)}</strong></div>
+          </div>
+          <table><thead><tr><th>Term</th><th>Credits</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>
+          <small>Based on your transcript for grades 9–12. A 10-credit class counts twice as much as a 5-credit class.</small>`;
+      }
     }
     function gpaPanel() {
       const rows = gpaRows(true);
@@ -552,6 +575,9 @@ const GradeView = (() => {
       } else if (modal === 'gpa') {
         title = 'GPA calculator';
         body = `<div id="gpa-panel">${gpaPanel()}</div>`;
+      } else if (modal === 'cumulative') {
+        title = 'Cumulative GPA';
+        body = '<div id="cumulative" role="status">Reading your Aeries transcript…</div>';
       } else if (modal === 'history') {
         title = 'Grade history';
         body = history();
@@ -639,12 +665,16 @@ const GradeView = (() => {
       const dialog = root.querySelector('dialog');
       if (dialog) {
         root.querySelector(`[data-action="${modal}"]`)?.focus({ preventScroll: true });
-        if (modal === 'gpa') dialog.setAttribute('aria-label', 'GPA calculator');
+        dialog.setAttribute('aria-label', dialog.querySelector('h2').textContent);
         if (modal === 'history') {
           dialog.addEventListener('focusin', highlightPoint);
           dialog.onpointerover = highlightPoint;
         }
         dialog.showModal();
+        if (modal === 'cumulative') {
+          dialog.onclose = () => dialog.remove();
+          showCumulative(dialog);
+        }
         dialog.oncancel = () => {
           modal = '';
         };
@@ -734,6 +764,7 @@ const GradeView = (() => {
           get('gpa-panel').innerHTML = gpaPanel();
           root.querySelector('[id^="gpa-mark-"]')?.focus({ preventScroll: true });
           return;
+        case 'cumulative':
         case 'history':
         case 'settings':
         case 'changes':
@@ -876,6 +907,7 @@ const GradeView = (() => {
     }
     root.onclick = ev => {
       const btn = ev.target.closest('button[data-action]');
+      if (btn?.dataset.action === 'cumulative' && !ev.isTrusted) return;
       if (draft && btn?.matches('.editable')) return editField(btn.dataset.action).select();
       if (btn) return action(btn);
       if (ev.target.matches('input') || window.getSelection()?.toString()) return;

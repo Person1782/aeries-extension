@@ -36,6 +36,8 @@ The defaults use subject names and abbreviations. Math starts red, English blue,
 
 Select one term on the dashboard or Gradebook Summary. Open **GPA calculator** beside the estimates. The preview includes sample AP and Honors classes.
 
+- Open **Cumulative GPA** on either page, even with **All terms** selected. It automatically reads the final letter grades on your Aeries transcript for grades 9–12. Middle school, current gradebook scores and what-if changes stay out of this estimate.
+- The cumulative estimate uses the 4.0 scale without honors bonuses. A 10-credit course counts twice as much as a 5-credit course. An F contributes zero grade points and its attempted credits still count. The calculator skips courses with no attempted credits and follows the [Aeries repeat codes](https://support.aeries.com/support/solutions/articles/14000071849-adding-editing-a-student-s-transcript). Your official GPA may differ if the school applies [additional rules](https://support.aeries.com/support/solutions/articles/14000080546-gpa-calculation) that the transcript page doesn’t show.
 - **Unweighted GPA** counts each class with a posted letter grade once. A−, A and A+ each count as 4.0. Missing letters, pass/fail marks like P and NP, and percentages without letters are skipped. An F counts as zero. Your school transcript gives your official GPA. See the [FUSD grading scale](https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8).
 - **UC/CSU weighted** is a term estimate. The calculator reads the school from Aeries and displays it beside the UC list and FUSD grade scale. If Aeries does not identify the school, a picker appears. The extension looks up the course code, name or abbreviation for that campus. A class can be called Honors at school and still receive standard UC credit.
 - **Approved** adds one for A, B or C. D and F earn no bonus. **Standard** counts the letter grade alone. **Exclude** leaves the class out of the weighted estimate, for example when the district lists PE as outside A–G (college prep courses).
@@ -64,7 +66,7 @@ Volatility measures the share of a category held by one average-sized assignment
 
 ## Confidence and privacy
 
-The dashboard can read the signed-in Aeries summary. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.
+The dashboard can read the signed-in Aeries summary. Opening **Cumulative GPA** requests your transcript from the same portal. The extension calculates the estimate in the tab without saving your transcript. Class selection uses the portal's own menu. Simulated scores are never sent to Aeries. There is no analytics service, remote database, background polling or password collection.
 
 Local tracking starts on the first readable class visit. Reopening the class compares its assignments and marks to the last observation. The dashboard reflects the most recent class check. Each browser profile has separate history. There is no sync across Chromebooks. Class colors are local preferences keyed by student, class, term and period. They also work when tracking was previously disabled. Missing student or class details, duplicate assignment identifiers or an incomplete list can suspend comparisons.
 

@@ -1,14 +1,16 @@
 # Aeries Enhanced privacy policy
 
-Effective December 28, 2026
+Updated December 30, 2026
 
-Aeries Enhanced is an independent browser extension for the Fremont Unified student portal. It helps you read your gradebook, see new work, and estimate grades and term GPA. It has no developer-operated server, advertising, analytics, or account system.
+Aeries Enhanced is an independent browser extension for the Fremont Unified student portal. It helps you read your gradebook, see new work, and estimate grades, term GPA and cumulative GPA. It has no developer-operated server, advertising, analytics, or account system.
 
 ## What the extension reads
 
 Aeries Enhanced works on the Dashboard, Gradebook Summary and Gradebook Details pages at `fremontusd.aeries.net/student/`. It reads the student name and school shown by the portal to separate records and match the school’s course list. It reads the school year, terms, periods, course titles and codes, teacher names and school email links, and gradebook content such as assignment names, IDs, dates, scores, categories, weights, rules, missing work and overall grades.
 
 This information lets the extension display classes, calculate estimates and compare the latest grades with the previous visit. It uses the existing Aeries session. It does not read your password or extract sign-in cookies. The sample gradebook uses fictional data and works without a student account.
+
+When you open **Cumulative GPA**, the extension requests the Transcripts page from the same Fremont Aeries portal. It checks the student name and reads the school year, term, grade level, letter grade, attempted credits and repeat code to estimate your GPA for grades 9–12. It calculates the result in the tab and does not save your transcript or cumulative GPA.
 
 ## What stays on this device
 

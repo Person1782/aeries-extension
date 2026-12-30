@@ -132,6 +132,13 @@
       demo: true,
       gpaSchool: 'AHS',
       detectedSchool: 'AHS',
+      transcript: async () => ['AABBBA', 'AAABAA', 'BBABAA', 'AAAAAB'].flatMap((marks, i) =>
+        [...marks].map(mark => ({
+          grade: 9 + Math.floor(i / 2),
+          term: ['2024–25', '2025–26'][Math.floor(i / 2)] + ' · ' + (i % 2 ? 'Spring' : 'Fall'),
+          mark, attempted: 5,
+        }))
+      ),
       book,
       track,
       classes: courses,
