@@ -45,6 +45,27 @@ const GPA = (() => {
     };
   }
 
-  return { letters: Object.keys(scale), letter, points, level, calculate };
+  // Use attempted credits, including failed courses. Semesters can have different loads.
+  function cumulative(records) {
+    const terms = new Map();
+    let total = 0, credits = 0;
+    for (const { grade, term, mark, attempted, repeat = '' } of records) {
+      const value = points(mark);
+      if (value === null || /^(2|3|5|N|B|A)$/i.test(repeat) || attempted === 0) continue;
+      if (!Number.isInteger(grade)) return null;
+      if (grade < 9 || grade > 12) continue;
+      if (!Number.isFinite(attempted) || attempted < 0 || !/^[46RG]?$/i.test(repeat)) return null;
+      const key = grade + '|' + term;
+      const row = terms.get(key) || { grade, term, credits: 0, points: 0 };
+      row.credits += attempted;
+      row.points += value * attempted;
+      terms.set(key, row);
+      total += value * attempted;
+      credits += attempted;
+    }
+    return { gpa: credits ? total / credits : null, credits, terms: [...terms.values()] };
+  }
+
+  return { letters: Object.keys(scale), letter, points, level, calculate, cumulative };
 })();
 if (typeof module !== 'undefined') module.exports = GPA;
