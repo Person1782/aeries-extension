@@ -109,7 +109,9 @@ function detail(changed = false) {
     assert.equal(await p.locator('#aeries-enhanced').count(), 0);
     await goto('Dashboard');
     const summaries = () => requests.filter(req => req.includes('GradebookSummary')).length;
+    const transcripts = () => requests.filter(req => req === 'GET /student/Transcripts.aspx').length;
     await click('Keep original');
+    assert.equal(transcripts(), 0);
     assert.equal(summaries(), 0);
     assert.equal(await p.locator('#aeries-enhanced').count(), 0);
     await p.reload();
@@ -142,20 +144,25 @@ function detail(changed = false) {
       assert.equal(await p.getByText('Dashboard fallback').isVisible(), mode === 'Original');
     }
     console.log('Dashboard and restricted URL match OK');
-    const gpas = (panel = 'main') => p.locator(panel + ' .gpa-numbers strong').allTextContents();
+    const gpas = () => p.locator('dialog .gpa-numbers strong').allTextContents();
+    const total = () => text('.gpa-total strong');
+    const breakdown = () => p.locator('.gpa-total').click();
     const changeGpa = (field, value) => p.locator('#gpa-' + field).selectOption(value);
-    assert.deepEqual(await gpas(), ['2.33', '2.33']); // A, B+ and F. Percentages alone are skipped.
+    assert.equal(await total(), '2.00');
+    assert.equal(transcripts(), 1);
+    assert.equal(await p.locator('main .gpa-numbers').count(), 0);
     const beforeGpa = requests.length;
-    await click('GPA calculator');
+    await click('Term GPA');
+    assert.deepEqual(await gpas(), ['2.33', '2.33']); // A, B+ and F. Percentages alone are skipped.
     assert.match(await text('.gpa-tip'), /Art.*1\.33/);
     assert.equal(await p.locator('#gpa-school').inputValue(), '');
     assert.equal(await p.locator('#gpa-school option').count(), 10);
     await changeGpa('level-0', 'Honors');
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.33']);
+    assert.deepEqual(await gpas(), ['2.33', '2.33']);
     await changeGpa('credit-0', 'Approved');
     await changeGpa('level-5', 'AP');
     await changeGpa('credit-5', 'Approved');
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']); // F earns no bonus.
+    assert.deepEqual(await gpas(), ['2.33', '2.67']); // F earns no bonus.
     assert.deepEqual(await p.locator('#gpa-mark-2 option').allTextContents(), ['A', 'B', 'C', 'D', 'F']);
     assert.equal(await p.locator('#gpa-mark-2').inputValue(), 'B'); // B+ in Aeries.
     await changeGpa('mark-2', 'A');
@@ -163,38 +170,36 @@ function detail(changed = false) {
     assert.equal(await p.getByRole('button', { name: 'Reset grades' }).count(), 0);
     await changeGpa('mark-1', 'A');
     await changeGpa('mark-1', '');
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.67']);
+    assert.deepEqual(await gpas(), ['2.33', '2.67']);
     await changeGpa('mark-5', 'C');
-    assert.deepEqual(await gpas('dialog'), ['3.00', '3.67']);
+    assert.deepEqual(await gpas(), ['3.00', '3.67']);
     await changeGpa('mark-5', 'A');
     assert.doesNotMatch(await text('dialog'), /counts as|reset on close|official GPA|Approved adds/);
     assert.match(await text('.gpa-tip'), /History/);
     await changeGpa('credit-2', 'Exclude');
-    assert.deepEqual(await gpas('dialog'), ['3.67', '5.00']);
+    assert.deepEqual(await gpas(), ['3.67', '5.00']);
     await click('Reset grades');
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
+    assert.deepEqual(await gpas(), ['2.33', '2.50']);
     await changeGpa('mark-5', 'B');
     await p.keyboard.press('Escape');
     await p.locator('dialog').waitFor({ state: 'hidden' });
-    assert.deepEqual(await gpas(), ['2.33', '2.50']);
+    assert.equal(await total(), '2.00');
     assert.equal(await text('.course:last-child .mark'), 'F');
-    assert.equal(requests.length, beforeGpa);
-    assert.ok(!requests.some(req => req.includes('Transcripts')));
-    await click('Cumulative GPA');
+    await breakdown();
     await p.locator('#cumulative table').waitFor();
-    assert.deepEqual(requests.slice(beforeGpa), ['GET /student/Transcripts.aspx']);
-    assert.deepEqual(await gpas('dialog'), ['2.00', '12.5']);
+    assert.equal(requests.length, beforeGpa);
+    assert.deepEqual(await gpas(), ['2.00', '12.5']);
     assert.deepEqual(await p.locator('#cumulative tbody td').allInnerTexts(),
       ['Grade 9\n2024–25 · Term 1', '7.5', '3.33', 'Grade 10\n2025–26 · Fall', '5', '0.00']);
     await p.keyboard.press('Escape');
-    await p.locator('#cumulative').waitFor({ state: 'detached' });
-    assert.deepEqual(await gpas(), ['2.33', '2.50']);
+    await p.locator('#cumulative').waitFor({ state: 'hidden' });
+    assert.equal(await total(), '2.00');
     await click('View all grades');
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.equal(await p.locator('#gpa-mark-5').inputValue(), 'F');
     assert.equal(await p.locator('#gpa-level-5').inputValue(), 'AP');
     assert.equal(await p.locator('#gpa-credit-0').inputValue(), 'Approved');
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
+    assert.deepEqual(await gpas(), ['2.33', '2.50']);
     await click('Close');
     console.log('Local GPA choices, plain letter grades, scenario reset and no network calls OK');
     const serveTranscript = body => p.route(base + 'Transcripts.aspx', route =>
@@ -202,31 +207,41 @@ function detail(changed = false) {
     for (const body of [transcript().replace('Sample student', 'Another student'), transcript().replace(student, ''), main('Sign in'),
       transcript().replace('>Gr<', '>Unknown<'), transcript().replace('>2.5<', '>unknown<')]) {
       await serveTranscript(body);
-      await click('Cumulative GPA');
+      await p.reload();
       await p.getByRole('button', { name: 'Try again' }).waitFor();
-      assert.deepEqual(await gpas('dialog'), []);
-      await click('Close');
+      assert.equal(await p.locator('.gpa-total').count(), 0);
     }
     await serveTranscript(transcript().replaceAll('>09<', '>07<').replaceAll('>10<', '>08<'));
-    await click('Cumulative GPA');
-    await p.getByText(/no high school grades/).waitFor();
-    assert.deepEqual(await gpas('dialog'), []);
-    await click('Close');
+    await p.reload();
+    await p.getByText(/No high school grades/).waitFor();
+    assert.equal(await p.locator('.gpa-total').count(), 0);
+    await serveTranscript(transcript().replaceAll('>09<', '>08<'));
+    await p.reload();
+    assert.equal(await total(), '0.00'); // A counted F is different from no GPA yet.
     await p.route(base + 'Transcripts.aspx', route => route.abort(), { times: 1 });
-    await click('Cumulative GPA');
+    await p.reload();
     await click('Try again');
-    await p.locator('#cumulative table').waitFor();
-    assert.deepEqual(await gpas('dialog'), ['2.00', '12.5']);
+    assert.equal(await total(), '2.00');
+    // Term estimates and edits work even while a slow transcript is still loading.
+    const delayed = Promise.withResolvers();
+    await p.route(base + 'Transcripts.aspx', delayed.resolve, { times: 1 });
+    await p.reload();
+    await p.getByText('Reading transcript…').waitFor();
+    await click('Term GPA');
+    await changeGpa('mark-5', 'B');
+    await (await delayed.promise).fulfill({ contentType: 'text/html', body: transcript() });
+    assert.equal(await total(), '2.00');
+    assert.equal(await p.locator('#gpa-mark-5').inputValue(), 'B');
     await click('Close');
-    // A late response must not replace a newly opened calculator.
-    const delayed = new Promise(resolve => p.route(base + 'Transcripts.aspx', resolve, { times: 1 }));
-    await click('Cumulative GPA');
-    const pending = await delayed;
-    await click('Close');
-    await click('GPA calculator');
-    await pending.fulfill({ contentType: 'text/html', body: transcript() });
-    assert.deepEqual(await gpas('dialog'), ['2.33', '2.50']);
-    await click('Close');
+    // A response for a previous student cannot replace the active student's result.
+    const previous = Promise.withResolvers();
+    await p.route(base + 'Transcripts.aspx', previous.resolve, { times: 1 });
+    await p.reload();
+    await p.getByText('Reading transcript…').waitFor();
+    await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'New student'; });
+    await p.getByRole('button', { name: 'Try again' }).waitFor();
+    await (await previous.promise).fulfill({ contentType: 'text/html', body: transcript() });
+    assert.equal(await p.locator('.gpa-total').count(), 0);
     console.log('High school transcript GPA, attempted credits, empty records and student checks OK');
     // The same abbreviation can have different UC credit across schools.
     const sampleCourses = summary(false).replace(student,
@@ -238,7 +253,7 @@ function detail(changed = false) {
     let catalogPage = sampleCourses.replace('American High School - Grade 10', '');
     await p.route(catalogUrl, route => route.fulfill({ contentType: 'text/html', body: catalogPage }));
     await p.goto(catalogUrl);
-    await click('GPA calculator');
+    await click('Term GPA');
     const value = name => p.locator('#gpa-' + name).inputValue();
     await changeGpa('school', 'AHS');
     assert.equal(await value('level-0'), 'Accelerated');
@@ -261,7 +276,7 @@ function detail(changed = false) {
     await changeGpa('school', 'IHS');
     assert.equal(requests.length, reads);
     await p.reload();
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.equal(await value('school'), 'IHS');
     await changeGpa('school', 'AHS');
     assert.equal(await value('credit-0'), 'Standard');
@@ -272,7 +287,7 @@ function detail(changed = false) {
     await changeGpa('school', 'MSJHS');
     catalogPage = sampleCourses.replace('American High School - Grade 10', '<b>American High School</b><span> - Grade 10</span>');
     await p.reload();
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.equal(await p.locator('#gpa-school').count(), 0);
     assert.match(await text('.gpa-school'), /American High School/);
     assert.equal(await p.locator('.gpa-school a').count(), 2);
@@ -292,12 +307,12 @@ function detail(changed = false) {
     }
     assert.deepEqual(await gpas(), ['2.33', '4.50']);
     await p.reload();
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.equal(await defaults.count(), 0);
     await changeGpa('credit-0', 'Standard');
     await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'New catalog student'; });
     await p.locator('dialog').waitFor({ state: 'hidden' });
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.match(await text('.gpa-school'), /American High School/);
     assert.equal(await defaults.count(), 0);
     // A dashboard without a school label can still use its signed-in summary.
@@ -306,7 +321,7 @@ function detail(changed = false) {
       body: sampleCourses.replace('Catalog student', 'Sample student'),
     }), { times: 1 });
     await goto('Dashboard');
-    await click('GPA calculator');
+    await click('Term GPA');
     assert.match(await text('.gpa-school'), /American High School/);
     assert.equal(await defaults.count(), 0);
     assert.deepEqual(await gpas(), ['2.33', '4.50']);
@@ -356,15 +371,27 @@ function detail(changed = false) {
       body: summary(false).replace('Fall</td><td>P2', 'Spring</td><td>P2'),
     }), { times: 2 });
     await p.goto(base + 'GradebookSummary.aspx?terms');
-    await p.getByText('Choose a term to see GPA estimates.').waitFor();
-    await click('Cumulative GPA');
-    await p.locator('#cumulative table').waitFor();
-    assert.deepEqual(await gpas('dialog'), ['2.00', '12.5']);
+    assert.equal(await total(), '2.00');
+    const loaded = transcripts();
+    await breakdown();
+    assert.deepEqual(await gpas(), ['2.00', '12.5']);
     await click('Close');
-    await p.locator('#term').selectOption('Spring');
+    await click('Term GPA');
+    assert.equal(await p.locator('#gpa-term').inputValue(), 'Fall');
+    await changeGpa('term', 'Spring');
     assert.deepEqual(await gpas(), ['—', '—']);
+    await click('Close');
+    assert.equal(await p.locator('#term').inputValue(), '*');
+    await p.locator('#term').selectOption('Spring');
+    await click('Term GPA');
+    assert.equal(await p.locator('#gpa-term').inputValue(), 'Spring');
+    await click('Close');
     await p.locator('#term').selectOption('Fall');
+    await click('Term GPA');
     assert.deepEqual(await gpas(), ['2.33', '2.50']);
+    await click('Close');
+    assert.equal(await total(), '2.00');
+    assert.equal(transcripts(), loaded);
     await courseRow(0).dragTo(courseRow(1));
     await p.locator('#term').selectOption('*');
     assert.deepEqual(await names(), ['History', 'Math', initial[0], ...initial.slice(3)]);
@@ -373,7 +400,9 @@ function detail(changed = false) {
     await p.evaluate(() => { document.querySelector('.StudentName').textContent = 'Another student'; });
     await p.locator('.stretch').first().filter({ hasText: initial[0] }).waitFor();
     await p.locator('#term').selectOption('Fall');
+    await click('Term GPA');
     assert.deepEqual(await gpas(), ['2.33', '2.33']);
+    await click('Close');
     await p.locator('#term').selectOption('*');
     assert.deepEqual(await names(), initial);
     await goto('Dashboard');
@@ -393,23 +422,33 @@ function detail(changed = false) {
     await click('Original');
     assert.ok(await p.locator('.CardWithPeriod').first().isVisible());
     await checkWidth();
+    const beforeOriginal = transcripts();
     await p.reload();
     await p.getByRole('button', { name: 'Enhanced' }).waitFor();
     assert.ok(await p.locator('.CardWithPeriod').first().isVisible());
+    assert.equal(transcripts(), beforeOriginal);
     await click('Enhanced');
+    assert.equal(await total(), '2.00');
+    assert.equal(transcripts(), beforeOriginal + 1);
     console.log('Partial grades, actual zero, blank, switching and preferences OK');
     blank = true;
     await p.reload();
     await p.getByRole('button', { name: 'Retry' }).waitFor();
+    assert.equal(await total(), '2.00');
+    await click('Term GPA');
     assert.deepEqual(await gpas(), ['—', '—']);
+    await click('Close');
     assert.equal(await p.locator('.course').count(), 6);
     assert.equal(await p.locator('.notice').count(), 1);
     assert.doesNotMatch(await text('.glass'), /0%/);
     blank = false;
     await click('Retry');
     await p.getByText('85%', { exact: true }).waitFor();
+    await p.locator('.gpa-total').waitFor();
+    const beforeDetail = transcripts();
     await click('English 1-A');
     await p.locator('.big').first().waitFor();
+    assert.equal(transcripts(), beforeDetail);
     await checkWidth();
     assert.ok(await p.locator('[id$="_dlGN"]').isHidden());
     assert.match(await text('h1'), /English 1-A/);
@@ -933,17 +972,18 @@ function detail(changed = false) {
     assert.doesNotMatch(await text('.ae'), /goal|pts to go/i);
     await click('View all grades');
     assert.match(await text('.ae h2'), /Gradebook/);
-    assert.deepEqual(await gpas(), ['3.80', '4.00']);
+    assert.equal(await total(), '3.67');
     const offline = requests.length;
-    await click('Cumulative GPA');
-    assert.deepEqual(await gpas('dialog'), ['3.67', '120']);
+    await breakdown();
+    assert.deepEqual(await gpas(), ['3.67', '120']);
     assert.equal(requests.length, offline);
     for (const width of [1366, 768, 390, 320]) {
       await p.setViewportSize({ width, height: 768 });
       assert.ok(await p.locator('dialog').evaluate(n => n.scrollWidth <= n.clientWidth + 1));
     }
     await click('Close');
-    await click('GPA calculator');
+    await click('Term GPA');
+    assert.deepEqual(await gpas(), ['3.80', '4.00']);
     assert.equal(await p.locator('#gpa-mark-1').inputValue(), 'A'); // A- in Aeries.
     assert.equal(await p.locator('#gpa-level-1').inputValue(), 'AP');
     assert.equal(await p.locator('#gpa-level-3').inputValue(), 'Honors');

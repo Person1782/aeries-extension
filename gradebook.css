@@ -828,12 +828,10 @@
   padding-top: 14px;
   border-bottom: 1px solid var(--line);
 }
-.gpa-open { text-align: right; }
-.gpa-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-}
+.ae .gpa-total { gap: 12px; }
+.gpa-total strong { font-weight: 620; font-size: 29px; letter-spacing: -.03em; }
+.gpa-total svg { color: var(--muted); }
+.ae .gpa-total:hover, .ae .gpa-total:hover svg { color: var(--blue); }
 .ae .gpa-strip .link { padding-block: 3px; font-size: 14px; }
 .gpa-numbers strong {
   font-size: 24px;
@@ -891,13 +889,9 @@
 .gpa-row.muted { font-size: 13px; font-weight: 500; }
 .gpa-row + small { margin-top: 10px; }
 @container gradebook (max-width: 430px) {
-  .gpa-open {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-  }
+  .ae .gpa-total { gap: 6px; }
+  .gpa-total strong { font-size: 24px; }
+  .gpa-total small span { display: none; }
   .gpa-numbers { justify-content: space-between; width: 100%; gap: 8px; }
 }
 @media (max-width: 620px) {

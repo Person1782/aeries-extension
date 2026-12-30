@@ -129,19 +129,20 @@ const GradeView = (() => {
     const inTerm = i => term === '*' || env.classes[i].term === term;
     // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
     const guesses = new Map();
+    let cumulative, gpaTerm;
     let saveError = false;
     let school = env.gpaSchool || '';
     let lookup = !book && Courses.lookup(school, env.year);
     function isOverride(base, choice) {
       return choice && (choice.level !== base.level || choice.credit !== base.credit || (school && base.review));
     }
-    function gpaRows(simulate = false) {
-      return order.filter(inTerm).map(i => {
+    function gpaRows() {
+      return order.filter(i => env.classes[i].term === gpaTerm).map(i => {
         const c = env.classes[i];
         const base = lookup(c);
         const choice = c.gpa?.[school];
         const custom = isOverride(base, choice);
-        const mark = simulate && guesses.has(i) ? guesses.get(i) : GPA.letter(c.mark);
+        const mark = guesses.has(i) ? guesses.get(i) : GPA.letter(c.mark);
         return { i, base, custom, ...(custom ? choice : base), mark };
       });
     }
@@ -152,41 +153,38 @@ const GradeView = (() => {
         <div><small>UC/CSU weighted</small><strong>${number(result.weighted)}</strong></div>
       </div>`;
     }
-    function gpaSummary() {
-      const cumulative = button('cumulative', 'Cumulative GPA', 'link', 'Cumulative GPA', 'Read grades 9–12 from your Aeries transcript');
-      if (term === '*' && terms.length > 1)
-        return `<div class="gpa-strip"><small>Choose a term to see GPA estimates.</small>${cumulative}</div>`;
-      const rows = gpaRows();
-      const result = GPA.calculate(rows);
-      const needsReview = rows.some(r => r.review && GPA.points(r.mark) != null);
-      const check = !school ? ' · Choose school' : needsReview ? ' · Check credit' : '';
-      return `<div class="gpa-strip">${gpaNumbers(result)}
-        <div class="gpa-open"><small>${result.count ? 'Estimates · ' + result.count + (result.count === 1 ? ' class' : ' classes') : 'No letter grades yet'}${check}</small>
-        <div class="gpa-links">${button('gpa', 'GPA calculator', 'link')}${cumulative}</div></div></div>`;
-    }
-    async function showCumulative(dialog) {
+    // Keep only totals for this view. A delayed transcript must never rebuild an open calculator.
+    async function loadCumulative() {
+      cumulative = 'loading';
       const records = await env.transcript().catch(() => null);
-      if (!dialog.isConnected || !dialog.open) return;
-      const result = records && GPA.cumulative(records);
-      const panel = dialog.querySelector('#cumulative');
-      if (!result) {
-        panel.innerHTML = `We couldn’t read your full transcript. ${button('cumulative', 'Try again', 'link')}`;
-      } else if (!result.credits) {
-        panel.textContent = 'Your transcript has no high school grades that count toward GPA yet.';
-      } else {
-        const rows = result.terms.map(({ grade, term, credits, points }) =>
-          `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${num(credits)}</td><td>${(points / credits).toFixed(2)}</td></tr>`
-        ).join('');
-        panel.innerHTML = `<div class="gpa-numbers">
-            <div><small>Unweighted estimate</small><strong>${result.gpa.toFixed(2)}</strong></div>
-            <div><small>Attempted credits</small><strong>${num(result.credits)}</strong></div>
-          </div>
-          <table><thead><tr><th>Term</th><th>Credits</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>
-          <small>Based on your transcript for grades 9–12. A 10-credit class counts twice as much as a 5-credit class.</small>`;
-      }
+      if (!root.isConnected) return;
+      cumulative = records && GPA.cumulative(records);
+      const slot = get('gpa-overview');
+      if (slot) slot.innerHTML = gpaOverview();
+    }
+    function gpaOverview() {
+      const heading = '<b>Cumulative GPA</b>';
+      if (cumulative === null)
+        return heading + `<small>Transcript unavailable. ${button('retry-gpa', 'Try again', 'link')}</small>`;
+      if (!cumulative?.credits)
+        return heading + '<small>' + (cumulative?.credits === 0 ? 'No high school grades to count yet.' : 'Reading transcript…') + '</small>';
+      return button('cumulative', `<strong>${cumulative.gpa.toFixed(2)}</strong>
+        <span>${heading}<small>Unweighted estimate<span> · Grades 9–12</span></small></span>${icon('right')}`,
+        'gpa-total');
+    }
+    function cumulativePanel() {
+      const rows = cumulative.terms.map(({ grade, term, credits, points }) =>
+        `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${num(credits)}</td><td>${(points / credits).toFixed(2)}</td></tr>`
+      ).join('');
+      return `<div class="gpa-numbers">
+          <div><small>Unweighted estimate</small><strong>${cumulative.gpa.toFixed(2)}</strong></div>
+          <div><small>Attempted credits</small><strong>${num(cumulative.credits)}</strong></div>
+        </div>
+        <table><thead><tr><th>Term</th><th>Credits</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>
+        <small>Based on your transcript for grades 9–12. A 10-credit class counts twice as much as a 5-credit class.</small>`;
     }
     function gpaPanel() {
-      const rows = gpaRows(true);
+      const rows = gpaRows();
       const result = GPA.calculate(rows);
       const best = result.best;
       const suggestion = best
@@ -216,7 +214,9 @@ const GradeView = (() => {
           ${select('mark', 'what if grade', mark, grades)}</div>`;
       }).join('');
       return `<div class="gpa-strip">${gpaNumbers(result)}
-          ${guesses.size ? button('gpa-reset', 'Reset grades', 'link') : '<small>' + e(term === '*' ? terms[0] : term) + ' estimates</small>'}</div>
+          ${terms.length > 1 ? `<select id="gpa-term" aria-label="GPA term">${terms.map(t =>
+            option(t, t || 'Term not shown', t === gpaTerm)).join('')}</select>` : `<small>${e(gpaTerm)} estimates</small>`}
+          ${guesses.size ? button('gpa-reset', 'Reset grades', 'link') : ''}</div>
         <div class="gpa-school">${campus}
           <small>${source}<a class="link" href="https://fremontunified.org/american/wp-content/uploads/sites/4/2023/07/AHS-STUDENT-HANDBOOK-AND-PLANNER-2023-2024.docx.pdf#page=8" target="_blank" rel="noreferrer">FUSD grade scale</a></small></div>
         ${saveError ? '<small role="alert">Could not save your choices.</small>' : ''}
@@ -230,7 +230,6 @@ const GradeView = (() => {
         saveError = true;
         if (modal === 'gpa') get('gpa-panel').innerHTML = gpaPanel();
       });
-      root.querySelector('main .gpa-strip').outerHTML = gpaSummary();
       get('gpa-panel').innerHTML = gpaPanel();
       get(focus)?.focus({ preventScroll: true });
     }
@@ -258,7 +257,8 @@ const GradeView = (() => {
         .join('');
       return `<main class="${env.dashboard ? 'summary' : ''}">${env.dashboard ? '' : `<div class="toolbar">${termPicker()}</div>`}
         ${allBlank ? `<div class="notice">Aeries didn’t show grades for this selection. Try another term or open a class. ${button('retry', 'Retry', 'link')} ${button('original', 'View original', 'link')}</div>` : ''}
-        ${gpaSummary()}
+        <div class="gpa-strip"><div id="gpa-overview" role="status">${gpaOverview()}</div>
+          ${button('gpa', 'Term GPA', 'link')}</div>
         <section class="glass">${courses}</section>
         ${env.dashboard ? button('back', 'View all grades', 'link') : ''}</main>`;
     }
@@ -573,11 +573,11 @@ const GradeView = (() => {
             .join('') +
           '<small>Only changes visible in this class are listed.</small>';
       } else if (modal === 'gpa') {
-        title = 'GPA calculator';
+        title = 'Term GPA';
         body = `<div id="gpa-panel">${gpaPanel()}</div>`;
       } else if (modal === 'cumulative') {
         title = 'Cumulative GPA';
-        body = '<div id="cumulative" role="status">Reading your Aeries transcript…</div>';
+        body = `<div id="cumulative">${cumulativePanel()}</div>`;
       } else if (modal === 'history') {
         title = 'Grade history';
         body = history();
@@ -657,7 +657,10 @@ const GradeView = (() => {
         (modal ? panel() : '');
       colors.paint();
       if (book && !prefs.original) updateVolatility(calc);
-      if (!book && !prefs.original) bindOrder(root.querySelector('.glass'));
+      if (!book && !prefs.original) {
+        bindOrder(root.querySelector('.glass'));
+        if (cumulative === undefined) loadCumulative();
+      }
       if (keepColorsOpen) root.querySelector('#colors details').open = true;
       for (const choice of root.querySelectorAll('.switch button')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
@@ -671,10 +674,6 @@ const GradeView = (() => {
           dialog.onpointerover = highlightPoint;
         }
         dialog.showModal();
-        if (modal === 'cumulative') {
-          dialog.onclose = () => dialog.remove();
-          showCumulative(dialog);
-        }
         dialog.oncancel = () => {
           modal = '';
         };
@@ -752,7 +751,11 @@ const GradeView = (() => {
           prefs.original = name === 'original';
           saveSettings();
           break;
+        case 'retry-gpa':
+          cumulative = undefined;
+          break;
         case 'gpa':
+          gpaTerm = term === '*' ? currentTerms[0] ?? terms[0] : term;
           guesses.clear();
           modal = 'gpa';
           break;
@@ -907,7 +910,6 @@ const GradeView = (() => {
     }
     root.onclick = ev => {
       const btn = ev.target.closest('button[data-action]');
-      if (btn?.dataset.action === 'cumulative' && !ev.isTrusted) return;
       if (draft && btn?.matches('.editable')) return editField(btn.dataset.action).select();
       if (btn) return action(btn);
       if (ev.target.matches('input') || window.getSelection()?.toString()) return;
@@ -951,6 +953,11 @@ const GradeView = (() => {
     };
     root.onchange = ev => {
       const t = ev.target;
+      if (t.id === 'gpa-term') {
+        gpaTerm = t.value;
+        guesses.clear();
+        return updateGpa(t.id);
+      }
       if (t.id === 'gpa-school') {
         school = t.value;
         lookup = Courses.lookup(school, env.year);

@@ -12,7 +12,7 @@
         a { color:#185cb6 }
       </style>
       <section><strong>Enable Aeries Enhanced?</strong>
-        <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. Opening Cumulative GPA reads your transcript without saving it. The extension saves grade comparisons and preferences in this browser profile. The developer receives no student data.
+        <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. It automatically reads your transcript for cumulative GPA without saving it. The extension saves grade comparisons and preferences in this browser profile. The developer receives no student data.
         <a href="https://github.com/Person1782/aeries-extension/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy policy</a></p>
         <button type="button" id="allow">Enable Aeries Enhanced</button>
         <button type="button">Keep original</button>
