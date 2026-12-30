@@ -452,7 +452,7 @@
   align-items: center;
   gap: 2px 14px;
 }
-.who #gpa-overview button { gap: 4px; }
+.who #gpa-overview button { gap: 4px; white-space: nowrap; }
 .who #gpa-overview strong { font: inherit; font-weight: 650; }
 .who #gpa-overview svg { width: 13px; height: 13px; }
 .who #gpa-overview button:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -1141,6 +1141,8 @@
   .ae .who .details {
     font-size: 12px;
   }
+}
+@container gradebook (max-width: 640px) {
   .overview.editing {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1156,6 +1158,8 @@
   .overview.editing .numbers > :first-child {
     text-align: left;
   }
+}
+@container gradebook (max-width: 520px) {
   .ae h1 {
     gap: 4px;
   }
@@ -1226,7 +1230,10 @@
   .assignments:has(#drafts) .new-btn { grid-row: 3; justify-self: start; }
 }
 @container gradebook (max-width: 350px) {
-  .numbers { gap: 3px; }
+  .ae .who .details { column-gap: 6px; }
+  .numbers { gap: 3px; align-items: flex-start; }
+  .editing .numbers > :last-child { flex: 1; }
+  .editing .numbers small { white-space: normal; }
   .ae .assignments {
     gap: 4px;
   }

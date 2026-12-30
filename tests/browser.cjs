@@ -468,14 +468,18 @@ function detail(changed = false) {
     const score = p.locator('input[id^="score:"]').first();
     await score.fill('83');
     await (await classTranscript.promise).fallback();
-    assert.equal(await total(), '2.00');
+    assert.equal(await total(), '2.29');
+    assert.match(await text('.gpa-total'), /2\.00 →\s*2\.29/);
     assert.equal(await score.inputValue(), '83');
     assert.ok(await score.evaluate(input => input.matches(':focus')));
     await breakdown();
-    assert.deepEqual(await gpas(), ['2.00']);
+    assert.deepEqual(await gpas(), ['2.00', '2.29']);
+    assert.match(await text('#cumulative'), /Projected with B/);
     await click('Close');
     assert.match(await text('.big.blue'), /83%/);
     await click('Done');
+    assert.equal(await total(), '2.00');
+    assert.doesNotMatch(await text('.gpa-total'), /→/);
     assert.equal(transcripts(), beforeDetail + 1);
     await checkWidth();
     assert.ok(await p.locator('[id$="_dlGN"]').isHidden());
@@ -513,6 +517,8 @@ function detail(changed = false) {
     assert.match(await text('.big.blue'), /75%/);
     assert.equal(await text('.big.blue .mark'), 'C');
     assert.equal(await total(), '2.00');
+    await score.fill('0');
+    assert.equal(await total(), '1.43');
     assert.equal(transcripts(), beforeDetail + 1); // Score edits reuse the transcript totals.
     await checkWidth();
     await click('Original');
@@ -521,6 +527,7 @@ function detail(changed = false) {
     await click('Enhanced');
     await click('Reset all');
     assert.match(await text('.big.blue'), /90%/);
+    assert.doesNotMatch(await text('.gpa-total'), /→/);
     await score.fill('77');
     await choose(p, 'Change class color');
     await p.locator('#customColor').fill('#285381');
@@ -563,6 +570,7 @@ function detail(changed = false) {
     await drafts.click();
     await p.locator('.draft-row').click();
     assert.equal(await score.inputValue(), '77');
+    assert.match(await text('.gpa-total'), /2\.00 →\s*2\.00/);
     for (const value of ['82', '95']) {
       await score.fill(value);
       await click('Save draft');
@@ -977,6 +985,9 @@ function detail(changed = false) {
     for (const width of [1366, 771, 390, 320]) {
       await p.setViewportSize({ width, height: 560 });
       await finalScore.scrollIntoViewIfNeeded();
+      await finalScore.fill('0');
+      assert.match(await text('.gpa-total'), /3\.67 →\s*3\.60/);
+      assert.ok(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth));
       await finalScore.fill('76');
       assert.equal(await total(), '3.67');
       assert.ok(await pinned.locator('.gpa-total strong').evaluate(el => {

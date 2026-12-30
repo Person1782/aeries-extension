@@ -128,7 +128,8 @@ const GradeView = (() => {
     const selectedTerm = () => term === '*' ? currentTerms[0] ?? terms[0] : term;
     // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
     const guesses = new Map();
-    let cumulative, gpaTerm;
+    let cumulative, gpaTerm, projectedMark;
+    const projectedGpa = () => GPA.project(cumulative, book?.mark, projectedMark);
     let saveError = false;
     let school = env.gpaSchool || '';
     let lookup = !book && Courses.lookup(school, env.year);
@@ -157,7 +158,7 @@ const GradeView = (() => {
       cumulative = 'loading';
       const records = await env.transcript().catch(() => null);
       if (!root.isConnected) return;
-      cumulative = records && GPA.cumulative(records);
+      cumulative = records && GPA.cumulative(records, book, env.year);
       const slot = get('gpa-overview');
       if (slot) slot.innerHTML = gpaOverview();
     }
@@ -167,7 +168,12 @@ const GradeView = (() => {
           return button('retry-gpa', 'Cumulative GPA · Retry', '', 'Retry cumulative GPA');
         if (!cumulative?.credits)
           return cumulative?.credits === 0 ? 'No high school GPA yet' : 'Cumulative GPA …';
-        return button('cumulative', `Cumulative GPA <strong>${cumulative.gpa.toFixed(2)}</strong>${icon('right')}`, 'gpa-total');
+        const actual = cumulative.gpa.toFixed(2);
+        const estimate = projectedGpa();
+        const next = estimate?.gpa?.toFixed(2) ?? '—';
+        const label = estimate ? `Cumulative GPA ${actual}, projected ${next}` : `Cumulative GPA ${actual}`;
+        return button('cumulative', `Cumulative GPA ${estimate ? actual + ' → ' : ''}<strong>${estimate ? next : actual}</strong>${icon('right')}`,
+          'gpa-total', label, estimate?.note || 'View GPA by term');
       }
       const heading = '<b>Cumulative GPA</b>';
       if (cumulative === null)
@@ -179,12 +185,15 @@ const GradeView = (() => {
         'gpa-total');
     }
     function cumulativePanel() {
+      const estimate = projectedGpa();
       const rows = cumulative.terms.map(({ grade, term, credits, points }) =>
         `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${(points / credits).toFixed(2)}</td></tr>`
       ).join('');
       return `<div class="gpa-numbers">
           <div><small>Unweighted estimate</small><strong>${cumulative.gpa.toFixed(2)}</strong></div>
+          ${estimate ? `<div><small>Projected with ${e(projectedMark)}</small><strong>${estimate.gpa?.toFixed(2) ?? '—'}</strong></div>` : ''}
         </div>
+        ${estimate ? `<small>${e(estimate.note)}</small>` : ''}
         <table><thead><tr><th>Term</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
     function gpaPanel() {
@@ -356,6 +365,7 @@ const GradeView = (() => {
       const projected = warning ? null : calc.percent;
       const difference = projected == null ? 0 : round(projected - baseline);
       const mark = GradeMath.letter(projected, b.mark, difference);
+      projectedMark = draft && difference ? mark : '';
       const changeLabel = difference ? ` · ${delta(difference)} overall` : '';
       return `<div class="overview${draft ? ' editing' : ''}">
         <div class="who">
