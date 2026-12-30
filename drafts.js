@@ -5,6 +5,8 @@ const GradeDrafts = (() => {
   const score = row => ({ score: row.score, max: row.max, excluded: !!row.excluded });
   const addedRow = row => ({ added: true, name: row.name, ...score(row) });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = (row, base) => !base || row.score !== base.score || row.max !== base.max ||
+    !!row.excluded !== !!base.excluded;
 
   function capture(book, draft) {
     const edits = [];
@@ -18,11 +20,8 @@ const GradeDrafts = (() => {
       const group = g.name;
       g.rows.forEach((row, j) => {
         if (row.added) return edits.push({ group, add: addedRow(row) });
-        const before = score(base.rows[j]);
-        const after = score(row);
-        if (!same(before, after)) {
-          edits.push({ group, key: key(row), name: row.name, before, after, factor: row.factor ?? 1 });
-        }
+        if (changed(row, base.rows[j])) edits.push({ group, key: key(row), name: row.name,
+          before: score(base.rows[j]), after: score(row), factor: row.factor ?? 1 });
       });
       for (const field of ['weight', 'offset']) {
         if (!same(g[field], base[field]))
@@ -79,6 +78,6 @@ const GradeDrafts = (() => {
     return { draft, skipped, changed };
   }
 
-  return { limit, capture, restore };
+  return { limit, capture, restore, changed };
 })();
 if (typeof module !== 'undefined') module.exports = GradeDrafts;

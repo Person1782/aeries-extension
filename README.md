@@ -1,6 +1,6 @@
 # Aeries Enhanced
 
-A Chrome extension for Fremont Unified's student gradebook. It runs directly on the dashboard, Gradebook Summary and Gradebook Details pages at `https://fremontusd.aeries.net/student/`. The on-page **Original** switch brings back the school's controls. Edits stay in the current tab.
+A Chrome extension for Fremont Unified's student gradebook. It runs directly on the dashboard, Gradebook Summary and Gradebook Details pages at `https://fremontusd.aeries.net/student/`. The on-page **Original** switch brings back the school's controls. Edits stay in the current tab unless you save a draft.
 
 ## Try it with sample grades
 
@@ -31,6 +31,16 @@ No build step, account setup or package installation is needed to run the extens
 - **Color scheme** starts on **By class**. Choose **Classic** to remove subject tints, **Cobalt** or **Navy** for a shared palette, or **Custom** for one accent across classes. Choosing a class color switches back to **By class**. The three-dot menu also has appearance and zero highlighting.
 
 The defaults use subject names and abbreviations. Math starts red, English blue, science green, history orange and world languages purple. These are starting choices informed by [The JAMS Journal](https://resources.finalsite.net/images/v1759248179/smmusdorg/tm5r25xodthhzametuvo/jamsjournal0625.pdf#page=10), [The Johnsonian](https://mytjnow.com/2020/09/16/what-color-is-english/) and [The Prowler](https://qohsjournalism.wordpress.com/what-color-is-each-subject-according-to-qo/). Individual schools disagree. Engineering starts teal, arts pink, PE gold and unrecognized courses indigo.
+
+## Saved drafts
+
+1. Edit a score and choose **Save draft** or press **Ctrl+S** (**⌘S** on Mac). You can keep the suggested name or type your own.
+2. **Drafts** appears next to **Edit** after the first save. Open it to compare projected grades. Pick a draft to keep editing. **Done** and **Escape** leave saved copies alone.
+3. Use **•••** beside a draft to rename or delete it, or replace it with your current edits. Each class has room for three drafts per term. A fourth save asks which one to replace.
+
+Drafts use the grades on the current page, so new assignments count when you come back. If a teacher changed a score you edited, **Review** shows the new and simulated scores before you load the draft. The extension skips edits it can no longer match safely, such as an assignment that changed from 20 to 50 possible points.
+
+Saved drafts stay in this browser profile. Aeries needs to identify the student, class, period and term for saving to work. The offline sample keeps drafts only until you reload.
 
 ## GPA calculator
 
@@ -82,4 +92,4 @@ Estimates can differ from the teacher's grade, especially with hidden settings o
 
 Use Node.js 22 or newer for `node --test tests/*.test.js`. The browser checks in `tests/browser.cjs` require Playwright and its Chromium browser. With those available, run `node tests/browser.cjs` from the project folder. They load the unpacked extension in a temporary profile and intercept portal requests with sample HTML. They do not verify signed-in Fremont pages.
 
-The project uses plain JavaScript and CSS. The page reader lives in `reader.js`, calculations in `grades.js`, storage in `tracking.js`, and rendering in `view.js` and `gradebook.css`. `content.js` handles page changes.
+The project uses plain JavaScript and CSS. The page reader lives in `reader.js`, calculations in `grades.js`, storage in `tracking.js`, and rendering in `view.js` and `gradebook.css`. `drafts.js` finds the edits in a draft and matches them to the latest assignments. `content.js` handles page changes.

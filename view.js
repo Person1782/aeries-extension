@@ -53,7 +53,7 @@ const GradeView = (() => {
     return option(i, [c.name, term, period].filter(Boolean).join(' · '), c.selected);
   }
   function mount(root, env) {
-    const { prefs, book, track, order } = env;
+    const { prefs, book, track, order, drafts } = env;
     const colors = GradeColors.bind(root, env, saveSettings);
     const issue = book ? GradeMath.prepare(book) : '';
     if (!issue) book?.groups.forEach(({ rule }) => {
@@ -81,8 +81,6 @@ const GradeView = (() => {
     const current = () => draft || book;
     const isNew = r => track.unread.includes(r.key);
     const missing = r => r.status === 'Missing' || (prefs.zeros && !r.excluded && r.score === 0);
-    const changed = (r, base) =>
-      !base || r.score !== base.score || r.max !== base.max || !!r.excluded !== !!base.excluded;
     function numberField(id, value, label, required = false) {
       const raw = fields.get(id) ?? value;
       const invalid = required || !!numberError(id, raw);
@@ -368,8 +366,87 @@ const GradeView = (() => {
           ${button('history', icon('chart') + 'History', 'link', 'Grade history')}</div>
       </div>`;
     }
+    let selectedDraft, review, pendingEdits;
+    function draftMenu() {
+      return drafts.items.map(({ name, edits }, i) => {
+        const { draft, changed, skipped } = GradeDrafts.restore(book, edits);
+        const grade = issue || changed.length || skipped.length ? 'Review' : pct(calculate(draft).percent);
+        return `<div>${button('load-draft:' + i, `<span>${e(name)}</span><b>${grade}</b>`, 'draft-row')}
+          ${button('manage-draft:' + i, icon('more'), 'muted', 'Manage ' + name)}</div>`;
+      }).join('');
+    }
+
+    function openSave() {
+      if (!drafts) return 'Aeries didn’t show enough student or term details to save drafts.';
+      pendingEdits = GradeDrafts.capture(book, draft);
+      if (!pendingEdits.length) return 'Change a score or add an assignment first.';
+      if (GradeDrafts.restore(book, pendingEdits).skipped.length)
+        return 'Aeries has duplicate assignments or categories. These edits can’t be matched safely.';
+      modal = 'save-draft';
+    }
+
+    function draftPanel() {
+      const items = drafts.items;
+      const item = items[selectedDraft];
+      const cancel = button('close', 'Cancel', 'muted');
+      const actions = (label, action = 'write-draft') =>
+        `<div class="toolbar"><i></i>${cancel}${button(action, label, 'primary')}</div>`;
+      if (modal === 'review-draft') {
+        const { changed, skipped, unsaved } = review;
+        const canLoad = skipped.length < item.edits.length;
+        return ['Review draft', `<b>${e(item.name)}</b>
+          ${changed.map(r => `<p>${e(r.name)} is now ${points(r.actual)} in Aeries. This draft tries ${points(r.saved)}.</p>`).join('')}
+          ${skipped.length ? `<p>Changed or missing in Aeries. Skipping ${e(skipped.join(', '))}.</p>` : ''}
+          ${canLoad && unsaved ? '<p>Loading this draft will replace your unsaved edits.</p>' : ''}
+          ${canLoad ? actions('Load draft', 'apply-draft') : '<p>No edits can be applied.</p>'}`];
+      }
+      if (modal === 'delete-draft')
+        return ['Delete draft?', `<p>${e(item.name)} will be removed from this browser.</p>${actions('Delete')}`];
+      const nameField = name => `<label>Draft name<input id="draft-name" required maxlength="60" autocomplete="off" value="${e(name)}"></label>`;
+      if (modal === 'manage-draft')
+        return ['Manage draft', nameField(item.name) +
+          `<div class="toolbar">${button('delete-draft', 'Delete', 'loss')}<i></i>
+          ${draft ? button('replace-draft', 'Replace…', 'link', 'Replace with edits') : ''}
+          ${button('write-draft', 'Rename', 'primary')}</div>`];
+      const full = items.length === GradeDrafts.limit;
+      const first = pendingEdits[0];
+      const row = first.add || (first.key && first.after);
+      const label = first.name || first.add?.name || first.category?.name || first.group || 'New draft';
+      const name = row && pendingEdits.length === 1 ? label + ' · ' + points(row) : label;
+      const target = full || selectedDraft != null
+        ? `<label>Replace<select id="draft-slot" required>${option('', 'Choose a draft', selectedDraft == null)}
+          ${items.map((d, i) => option(i, d.name, i === selectedDraft)).join('')}</select></label>` : '';
+      return [target ? 'Replace draft' : 'Save draft',
+        target + nameField(item?.name ?? name.slice(0, 60)) +
+        `<small>${env.demo ? 'Sample drafts clear on reload.' : 'Save up to three drafts for this class and term on this browser.'}</small>` +
+        actions(target ? 'Replace' : 'Save')];
+    }
+
+    async function writeDraft(btn) {
+      const items = drafts.items.slice();
+      const slot = get('draft-slot'), input = get('draft-name');
+      if (slot && !slot.reportValidity()) return;
+      const i = slot ? +slot.value : selectedDraft ?? items.length;
+      if (modal === 'delete-draft') items.splice(i, 1);
+      else {
+        input.value = input.value.trim();
+        if (!input.reportValidity()) return;
+        items[i] = { name: input.value, edits: modal === 'manage-draft' ? items[i].edits : pendingEdits };
+      }
+      btn.disabled = true;
+      try {
+        if (!await drafts.save(items)) message = 'Drafts changed in another tab. Check the updated list and try again.';
+      } catch {
+        message = 'Couldn’t save drafts on this browser. Your edits are still here.';
+      }
+      modal = '';
+      render();
+      (get('drafts') || root.querySelector('[data-action="edit"]'))?.focus({ preventScroll: true });
+    }
+
     function controls(warning) {
       const count = track.unread.length;
+      const saved = drafts?.items.length;
       return `<div class="toolbar assignments"><h2>Assignments</h2>
         ${count ? button('new', count + ' new', 'new-btn ' + (filter === 'new' ? 'active' : '')) : ''}<i></i>
         <label class="search">${icon('search')}<input id="search" aria-label="Search assignments" placeholder="Search" value="${e(search)}"></label>
@@ -380,15 +457,18 @@ const GradeView = (() => {
         ]
           .map(([k, v]) => option(k, v, filter === k))
           .join('')}</select>
-        ${button('edit', draft ? 'Done' : 'Edit', 'primary')}</div>
-        ${draft ? `<div class="editbar">${warning && !issue ? `<div class="notice" role="alert">${e(warning)}</div>` : '<span>Edits stay in this tab.</span>'}<i></i>${button('category', '+ Category', 'link')}${button('reset', 'Reset all', 'muted')}</div>` : ''}`;
+        <div class="edit-controls">${saved ? `<button type="button" id="drafts" popovertarget="draft-list">Drafts (${saved})${icon('down')}</button>
+          <div id="draft-list" popover></div>` : ''}
+          ${button('edit', draft ? 'Done' : 'Edit', 'primary')}</div></div>
+        ${draft ? `<div class="editbar">${warning && !issue ? `<div class="notice" role="alert">${e(warning)}</div>` : ''}
+          ${button('save-draft', 'Save draft', 'link')}<i></i>${button('category', '+ Category', 'link')}${button('reset', 'Reset all', 'muted')}</div>` : ''}`;
     }
 
     function assignment(r, gi, ri, calc, warning, impactOnly = false) {
       const key = gi + ':' + ri,
         g = current().groups[gi],
         base = book.groups[gi]?.rows[ri];
-      const edited = draft && (r.derived === 'impact' || changed(r, base));
+      const edited = draft && (r.derived === 'impact' || GradeDrafts.changed(r, base));
       const impact =
         warning || (!draft && unknownDrops) || (!edited && r.score === null)
           ? null
@@ -562,7 +642,9 @@ const GradeView = (() => {
     }
     function panel() {
       let title, body;
-      if (modal === 'changes') {
+      if (modal.endsWith('-draft')) {
+        [title, body] = draftPanel();
+      } else if (modal === 'changes') {
         title = 'Since your last visit';
         body =
           `<h3>${pct(track.last)} → ${pct(book.percent)}</h3>` +
@@ -659,6 +741,10 @@ const GradeView = (() => {
         body +
         (modal ? panel() : '');
       colors.paint();
+      const list = get('draft-list');
+      if (list) list.onbeforetoggle = ev => {
+        if (ev.newState === 'open') list.innerHTML = draftMenu();
+      };
       if (book && !prefs.original) updateVolatility(calc);
       if (!book && !prefs.original) {
         bindOrder(root.querySelector('.glass'));
@@ -677,6 +763,7 @@ const GradeView = (() => {
           dialog.onpointerover = highlightPoint;
         }
         dialog.showModal();
+        get('draft-name')?.select();
         dialog.oncancel = () => {
           modal = '';
         };
@@ -792,6 +879,40 @@ const GradeView = (() => {
         case 'clearfilters':
           clearFilter();
           focus = 'search';
+          break;
+        case 'save-draft':
+        case 'replace-draft':
+          if (name === 'save-draft') selectedDraft = null;
+          modal = '';
+          message = validation() || openSave() || '';
+          break;
+        case 'manage-draft':
+          selectedDraft = gi;
+          modal = name;
+          break;
+        case 'delete-draft':
+          modal = name;
+          break;
+        case 'write-draft':
+          return writeDraft(btn);
+        case 'load-draft': {
+          selectedDraft = gi;
+          review = GradeDrafts.restore(book, drafts.items[gi].edits);
+          const edits = draft && GradeDrafts.capture(book, draft);
+          review.unsaved = draft && (validation() || (edits.length &&
+            !drafts.items.some(d => JSON.stringify(d.edits) === JSON.stringify(edits))));
+          if (review.unsaved || review.changed.length || review.skipped.length) {
+            modal = 'review-draft';
+            break;
+          }
+          // No conflicts or unsaved edits. Open directly.
+        }
+        case 'apply-draft':
+          reset();
+          clearFilter();
+          draft = review.draft;
+          modal = '';
+          key = 'edit';
           break;
         case 'edit':
           if (draft) reset();
@@ -923,7 +1044,17 @@ const GradeView = (() => {
     if (book) root.tabIndex = -1;
     root.onkeydown = ev => {
       const t = ev.target;
+      if (t.id === 'draft-name' && ev.key === 'Enter' && !ev.isComposing) {
+        ev.preventDefault();
+        return root.querySelector('[data-action="write-draft"]').click();
+      }
+      if (draft && !modal && !prefs.original && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's' &&
+          !ev.altKey && !ev.shiftKey && !ev.isComposing) {
+        ev.preventDefault();
+        return root.querySelector('[data-action="save-draft"]').click();
+      }
       if (!book || modal || prefs.original || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
+      if (get('draft-list')?.matches(':popover-open')) return;
       if (ev.key === 'Escape' && draft) {
         ev.preventDefault();
         reset();
@@ -1011,7 +1142,7 @@ const GradeView = (() => {
     };
     root.oninput = ev => {
       const t = ev.target;
-      if (t.tagName !== 'INPUT' || t.type !== 'text') return;
+      if (t.tagName !== 'INPUT' || t.type !== 'text' || t.id === 'draft-name') return;
       const [field, a, b] = t.id.split(':');
       const derived = field === 'percent' || field === 'impact';
       const raw = derived ? t.value.trim().replace('−', '-').replace(/%$/, '').trim()
