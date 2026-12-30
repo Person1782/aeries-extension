@@ -175,14 +175,12 @@ const GradeView = (() => {
     }
     function cumulativePanel() {
       const rows = cumulative.terms.map(({ grade, term, credits, points }) =>
-        `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${num(credits)}</td><td>${(points / credits).toFixed(2)}</td></tr>`
+        `<tr><td>Grade ${grade}<small>${e(term)}</small></td><td>${(points / credits).toFixed(2)}</td></tr>`
       ).join('');
       return `<div class="gpa-numbers">
           <div><small>Unweighted estimate</small><strong>${cumulative.gpa.toFixed(2)}</strong></div>
-          <div><small>Attempted credits</small><strong>${num(cumulative.credits)}</strong></div>
         </div>
-        <table><thead><tr><th>Term</th><th>Credits</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>
-        <small>Based on your transcript for grades 9–12. A 10-credit class counts twice as much as a 5-credit class.</small>`;
+        <table><thead><tr><th>Term</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
     function gpaPanel() {
       const rows = gpaRows();

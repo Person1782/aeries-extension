@@ -197,9 +197,10 @@ function detail(changed = false) {
     await breakdown();
     await p.locator('#cumulative table').waitFor();
     assert.equal(requests.length, beforeGpa);
-    assert.deepEqual(await gpas(), ['2.00', '12.5']);
+    assert.deepEqual(await gpas(), ['2.00']);
+    assert.doesNotMatch(await text('#cumulative'), /credit|based on your transcript/i);
     assert.deepEqual(await p.locator('#cumulative tbody td').allInnerTexts(),
-      ['Grade 9\n2024–25 · Term 1', '7.5', '3.33', 'Grade 10\n2025–26 · Fall', '5', '0.00']);
+      ['Grade 9\n2024–25 · Term 1', '3.33', 'Grade 10\n2025–26 · Fall', '0.00']);
     await p.keyboard.press('Escape');
     await p.locator('#cumulative').waitFor({ state: 'hidden' });
     assert.equal(await total(), '2.00');
@@ -252,7 +253,7 @@ function detail(changed = false) {
     await p.getByRole('button', { name: 'Try again' }).waitFor();
     await (await previous.promise).fulfill({ contentType: 'text/html', body: transcript() });
     assert.equal(await p.locator('.gpa-total').count(), 0);
-    console.log('High school transcript GPA, attempted credits, empty records and student checks OK');
+    console.log('High school transcript GPA, term breakdown, empty records and student checks OK');
     // The same abbreviation can have different UC credit across schools.
     const sampleCourses = summary(false).replace(student,
       '<span class="StudentName">Catalog student</span><span>American High School - Grade 10</span><span class="SchoolYear">2026–27</span>')
@@ -385,7 +386,7 @@ function detail(changed = false) {
     assert.equal(await termValue(), '2.33');
     const loaded = transcripts();
     await breakdown();
-    assert.deepEqual(await gpas(), ['2.00', '12.5']);
+    assert.deepEqual(await gpas(), ['2.00']);
     await click('Close');
     await click('Term GPA');
     assert.equal(await p.locator('#gpa-term').inputValue(), 'Fall');
@@ -988,7 +989,7 @@ function detail(changed = false) {
     assert.equal(await total(), '3.67');
     const offline = requests.length;
     await breakdown();
-    assert.deepEqual(await gpas(), ['3.67', '120']);
+    assert.deepEqual(await gpas(), ['3.67']);
     assert.equal(requests.length, offline);
     for (const width of [1366, 768, 390, 320]) {
       await p.setViewportSize({ width, height: 768 });
