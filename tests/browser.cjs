@@ -255,6 +255,36 @@ function detail(changed = false) {
     await (await previous.promise).fulfill({ contentType: 'text/html', body: transcript() });
     assert.equal(await p.locator('.gpa-total').count(), 0);
     console.log('High school transcript GPA, term breakdown, empty records and student checks OK');
+    // Four sophomore bonuses and three in junior fall leave only one for junior spring.
+    const capStudent = '<span class="StudentName">Bonus student</span>';
+    const capPage = summary(false).replace(student, capStudent +
+      '<span>American High School - Grade 11</span><span class="SchoolYear">2026–27</span>')
+      .replaceAll('>Fall<', '>Spring<').replace('English 1-A', 'AP Wld Hist').replace('History', 'AP Chemistry');
+    const capUrl = base + 'GradebookSummary.aspx?cap';
+    await p.route(capUrl, route => route.fulfill({ contentType: 'text/html', body: capPage }));
+    const held = Promise.withResolvers();
+    await p.route(base + 'Transcripts.aspx', held.resolve, { times: 1 });
+    await p.goto(capUrl);
+    await click('Term GPA');
+    await changeGpa('mark-2', 'A');
+    assert.deepEqual(await gpas(), ['2.67', '3.33']);
+    const posted = (year, term, grade, names) => names.map(name =>
+      `<tr id="x_ReadRow_${grade}_${term}_${name}"><td>${year}</td><td>${term}</td><td>${grade}</td>
+        <td>${name}</td><td>A</td><td>5</td><td></td></tr>`).join('');
+    const prior = ['AP Wld Hist', 'Honors Chemistry'];
+    const history = main(`<div id="x_subHIS_Histories_UpdatePanel"><table>
+      <tr id="x_trHeader"><th>Year</th><th>Tm</th><th>Gr</th><th>Course Title</th><th>Mark</th><th>Atmp</th><th>RT</th></tr>
+      ${posted('2025–26', 1, 10, prior)}${posted('2025–26', 2, 10, prior)}
+      ${posted('2026–27', 1, 11, ['APUSH', 'AP Lang', 'AP Chemistry'])}
+      ${posted('2026–27', 2, 11, ['AP Chemistry'])}</table></div>`).replace(student, capStudent);
+    await (await held.promise).fulfill({ contentType: 'text/html', body: history });
+    assert.equal(await total(), '4.00');
+    assert.equal(await p.locator('#gpa-mark-2').inputValue(), 'A');
+    assert.deepEqual(await gpas(), ['2.67', '3.00']);
+    await click('Reset grades');
+    assert.deepEqual(await gpas(), ['2.33', '2.67']);
+    await click('Close');
+    console.log('UC honors cap across school years, including a late transcript and what-if reset OK');
     // The same abbreviation can have different UC credit across schools.
     const sampleCourses = summary(false).replace(student,
       '<span class="StudentName">Catalog student</span><span>American High School - Grade 10</span><span class="SchoolYear">2026–27</span>')

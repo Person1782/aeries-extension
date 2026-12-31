@@ -101,6 +101,51 @@ test('only approved advanced classes with a C or better earn a bonus', () => {
     assert.equal(GPA.calculate([{ mark: 'A', level, credit }]).weighted, value);
 });
 
+const approved = { mark: 'A', level: 'AP', credit: 'Approved' };
+const honors = n => Array(n).fill(approved);
+
+test('UC caps bonuses at eight total and four in grade 10, without dropping any classes', () => {
+  assert.equal(GPA.calculate(honors(10)).weighted, 4.8);
+  for (const [grade, weighted] of [[9, 4], [10, 4.4], [11, 4.8], [12, 4]]) {
+    const result = GPA.calculate(honors(10), { grade, term: 'Fall' });
+    assert.equal(result.weighted, weighted);
+    assert.equal(result.unweighted, 4);
+    assert.equal(result.weightedCount, 10);
+  }
+});
+
+test('the selected term uses only the bonuses left after earlier semesters', () => {
+  const tenth = { name: 'AP', grade: 10, term: '25-26 · Term 1', mark: 'C-', attempted: 5 };
+  const junior = { ...tenth, grade: 11, term: '2026–27 · Fall' };
+  const records = [
+    ...Array(6).fill(tenth), ...Array(3).fill(junior),
+    { ...junior, term: '2026–27 · Term 2' }, { ...junior, mark: 'D' }, { ...junior, mark: 'F' },
+    { ...junior, attempted: 0 }, { ...junior, repeat: 'N' }, { ...junior, name: 'Standard' },
+  ];
+  const history = GPA.honorsHistory(records, 2026, row => row.name === 'AP');
+  const otherTerms = honors(5).map(row => ({ ...row, term: 'Fall' }));
+  const spring = { term: 'Spring', history, otherTerms };
+  assert.equal(GPA.calculate(honors(4), { term: 'Fall', history }).weighted, 5);
+  assert.equal(GPA.calculate(honors(4), spring).weighted, 4.25); // Four plus three used, one left.
+  assert.equal(GPA.calculate([...honors(3), { ...approved, mark: 'D' }], spring).weighted, 3.5);
+  assert.equal(GPA.calculate(honors(2), { term: 'Summer', history }).weighted, 4);
+});
+
+test('when fall has not posted, visible grades share the sophomore cap with spring', () => {
+  const otherTerms = ['A', 'A', 'C', 'D'].map(mark => ({ ...approved, term: 'Fall', mark }));
+  const spring = { grade: 10, term: 'Semester 2', otherTerms };
+  assert.equal(GPA.calculate(honors(2), spring).weighted, 4.5);
+  assert.equal(GPA.calculate(honors(2), { ...spring, term: 'Fall' }).weighted, 5);
+});
+
+test('both summers around tenth grade share its four points and junior summer uses the overall cap', () => {
+  const summer = { name: 'AP', grade: 9, term: '2024–25 · Summer', mark: 'B', attempted: 5 };
+  const history = GPA.honorsHistory([summer, { ...summer, grade: 10, term: '2025–26 · Summer' }], 2026, () => true);
+  assert.equal(history.tenth, 2);
+  assert.equal(GPA.calculate(honors(5), { grade: 9, term: 'Summer' }).weighted, 4.8);
+  assert.equal(GPA.calculate(honors(8), { grade: 11, term: 'Summer', history }).weighted, 4.75);
+});
+
 test('missing and non-letter marks are skipped, while F is a real zero', () => {
   const rows = ['', null, 'P', 'NP', 'I', 'CR', 'NC', '85%', 'E'].map(mark => ({ mark }));
   assert.deepEqual(GPA.calculate(rows), { count: 0, weightedCount: 0, unweighted: null, weighted: null, best: null });
@@ -115,6 +160,7 @@ test('missing and non-letter marks are skipped, while F is a real zero', () => {
 test('best change uses the largest unweighted gain, breaking ties by weighted gain', () => {
   const rows = [{ mark: 'D' }, { mark: 'D', level: 'AP', credit: 'Approved' }, { mark: 'A-' }];
   assert.deepEqual(GPA.calculate(rows).best, { index: 1, increase: 1 });
+  assert.equal(GPA.calculate(rows, { grade: 11, history: { tenth: 4, eleventh: 4 } }).best.index, 0);
   const edited = rows.map(row => ({ ...row, mark: 'A-' }));
   assert.equal(GPA.calculate(edited).best, null);
   assert.equal(rows[1].mark, 'D');

@@ -96,9 +96,12 @@
       if (returned && returned !== student()) throw new Error('Student changed.');
       list = reader.summary(doc);
     }
+    const header = reader.studentInfo(document);
+    const info = doc === document ? header : reader.studentInfo(doc);
     return {
       list,
-      school: reader.school(document) || (doc === document ? '' : reader.school(doc)),
+      school: header.school || info.school || '',
+      grade: header.grade ?? info.grade,
       year: reader.schoolYear(document) || (doc === document ? '' : reader.schoolYear(doc)),
     };
   }
@@ -202,6 +205,7 @@
         ...saved,
         book,
         classes: list,
+        grade: summary.grade,
         dashboard,
         filter,
         showOriginal: show => { original.style.display = show ? '' : 'none'; },

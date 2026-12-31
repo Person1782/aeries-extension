@@ -235,20 +235,24 @@ const AeriesReader = (() => {
       email: text(find(doc, 'EMailTeacher')),
     };
   }
-  function school(doc) {
+  function studentInfo(doc) {
     const student = doc.querySelector('.StudentName');
     const label = doc.querySelector('.SchoolName,.schoolName,.StudentSchool,.StudentSchoolName,[id$="_lblSchoolName"],[id$="_lblSchool"]');
+    let school, grade;
     // Aeries can split the school and grade across several elements in the student header.
-    for (const node of [student?.nextSibling, student?.nextElementSibling, label, student?.parentElement?.nextElementSibling]) {
+    for (const node of [student?.nextSibling, student?.nextElementSibling, label, student?.parentElement?.nextElementSibling,
+      student?.nextElementSibling?.nextElementSibling, label?.nextElementSibling]) {
       if (!node || node.textContent.length > 160) continue;
-      const school = Courses.schoolId(text(node)) || lines(node).map(Courses.schoolId).find(Boolean);
-      if (school) return school;
+      school ||= Courses.schoolId(text(node)) || lines(node).map(Courses.schoolId).find(Boolean);
+      const match = text(node).match(/\bgrade\s*:?\s*(\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th)\s+grade\b/i);
+      if (match) grade ??= Number(match[1] || match[2]);
+      if (school && grade) break;
     }
-    return '';
+    return { school, grade };
   }
   function schoolYear(doc) {
     const el = doc.querySelector('[id$="_lblSchoolYear"], .SchoolYear, .schoolYear');
     return text(el).match(/\b20\d\d\s*[-–]\s*(?:20)?\d\d\b/)?.[0] || '';
   }
-  return { summary, transcript, detail, course, matchOption, find, school, schoolYear };
+  return { summary, transcript, detail, course, matchOption, find, studentInfo, schoolYear };
 })();

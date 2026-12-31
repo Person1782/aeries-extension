@@ -10,7 +10,7 @@ Aeries Enhanced works on the Dashboard, Gradebook Summary and Gradebook Details 
 
 This information lets the extension display classes, calculate estimates and compare the latest grades with the previous visit. It uses the existing Aeries session. It does not read your password or extract sign-in cookies. The sample gradebook uses fictional data and works without a student account.
 
-When you use the enhanced Dashboard, Gradebook Summary or Gradebook Details, the extension automatically requests the Transcripts page from the same Fremont Aeries portal. It checks the student name and reads the school year, term, grade level, letter grade, attempted credits and repeat code to estimate your GPA for grades 9–12. It uses course names and IDs to match an edited class to a transcript entry. It calculates the result in the tab and does not save your transcript or cumulative GPA.
+When you use the enhanced Dashboard, Gradebook Summary or Gradebook Details, the extension automatically requests the Transcripts page from the same Fremont Aeries portal. It checks the student name and reads the school year, term, grade level, letter grade, attempted credits and repeat code to estimate your GPA for grades 9–12. It uses course names and IDs to match an edited class to a transcript entry and count earlier honors bonuses against UC’s limit. It reads your grade level from the student header when available. It calculates the result in the tab and does not save your transcript or cumulative GPA.
 
 ## What stays on this device
 

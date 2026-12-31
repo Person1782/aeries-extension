@@ -128,6 +128,7 @@ const GradeView = (() => {
     const selectedTerm = () => term === '*' ? currentTerms[0] ?? terms[0] : term;
     // Only the calculator sees temporary grades. Aeries and the class list keep their marks.
     const guesses = new Map();
+    const honors = {};
     let cumulative, gpaTerm, projectedMark;
     const projectedGpa = () => GPA.project(cumulative, book?.mark, projectedMark);
     let saveError = false;
@@ -136,15 +137,18 @@ const GradeView = (() => {
     function isOverride(base, choice) {
       return choice && (choice.level !== base.level || choice.credit !== base.credit || (school && base.review));
     }
-    function gpaRows() {
-      return order.filter(i => env.classes[i].term === gpaTerm).map(i => {
+    function termResult() {
+      const all = order.map(i => {
         const c = env.classes[i];
         const base = lookup(c);
         const choice = c.gpa?.[school];
         const custom = isOverride(base, choice);
         const mark = guesses.has(i) ? guesses.get(i) : GPA.letter(c.mark);
-        return { i, base, custom, ...(custom ? choice : base), mark };
+        return { i, base, custom, ...(custom ? choice : base), mark, term: c.term };
       });
+      const rows = all.filter(row => row.term === gpaTerm);
+      const result = GPA.calculate(rows, { grade: env.grade, term: gpaTerm, history: honors[school], otherTerms: all });
+      return { rows, result };
     }
     function gpaNumbers(result) {
       const number = value => value == null ? '—' : value.toFixed(2);
@@ -159,6 +163,17 @@ const GradeView = (() => {
       const records = await env.transcript().catch(() => null);
       if (!root.isConnected) return;
       cumulative = records && GPA.cumulative(records, book, env.year);
+      if (!book && records) {
+        const year = parseInt(env.year || CourseCatalog.year, 10);
+        const schools = env.detectedSchool ? [school] : ['', ...Object.keys(CourseCatalog.schools)];
+        for (const id of schools) honors[id] = GPA.honorsHistory(records, year, Courses.honorsLookup(id));
+        if (modal === 'gpa') {
+          const { rows, result } = termResult();
+          const panel = get('gpa-panel');
+          panel.querySelector('.gpa-numbers').outerHTML = gpaNumbers(result);
+          panel.querySelector('.gpa-tip').innerHTML = gpaSuggestion(rows, result);
+        }
+      }
       const slot = get('gpa-overview');
       if (slot) slot.innerHTML = gpaOverview();
     }
@@ -196,13 +211,15 @@ const GradeView = (() => {
         ${estimate ? `<small>${e(estimate.note)}</small>` : ''}
         <table><thead><tr><th>Term</th><th>GPA</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
-    function gpaPanel() {
-      const rows = gpaRows();
-      const result = GPA.calculate(rows);
+    function gpaSuggestion(rows, result) {
       const best = result.best;
-      const suggestion = best
+      return best
         ? `An A in <b>${e(env.classes[rows[best.index].i].name)}</b> would raise your unweighted GPA the most (+${best.increase.toFixed(2)}).`
         : result.count ? 'Your unweighted GPA is already at its highest.' : 'Choose a grade to try it out.';
+    }
+    function gpaPanel() {
+      const { rows, result } = termResult();
+      const suggestion = gpaSuggestion(rows, result);
       const { schools, year, yearId } = CourseCatalog;
       const campus = env.detectedSchool ? `<small>${e(schools[school][1])}</small>`
         : `<select id="gpa-school" aria-label="School">${option('', 'Choose school', !school)}${Object.entries(schools)
