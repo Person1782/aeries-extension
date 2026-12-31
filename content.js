@@ -5,11 +5,11 @@
     const panel = host.attachShadow({ mode: 'open' });
     panel.innerHTML = `
       <style>
-        section { background:white; color:#182230; font:15px/1.5 system-ui; padding:18px; border-bottom:1px solid #dce2ed }
+        section { background:#f5f5f7; color:#1d1d1f; font:15px/1.5 system-ui; padding:18px; border-bottom:1px solid #e2e2e6 }
         p { margin:6px 0 12px; max-width:72ch }
-        button { padding:8px 12px; border:0; border-radius:6px; background:#185cb6; color:white; cursor:pointer; font:inherit }
-        button + button { background:transparent; color:#185cb6 }
-        a { color:#185cb6 }
+        button { padding:8px 12px; border:0; border-radius:6px; background:#0066cc; color:white; cursor:pointer; font:inherit }
+        button + button { background:transparent }
+        button + button, a { color:#0066cc }
       </style>
       <section><strong>Enable Aeries Enhanced?</strong>
         <p>To estimate grades and flag new work, this extension reads your name, school, classes, teacher details and scores from Aeries. It automatically reads your transcript for cumulative GPA without saving it. Grade comparisons, preferences and any drafts you save stay in this browser profile. The developer receives no student data.
@@ -71,7 +71,7 @@
     retry.type = 'button';
     retry.textContent = 'Retry';
     retry.onclick = refresh;
-    notice.style.cssText = 'padding:12px;background:#eef5ff;color:#183768;font:15px system-ui';
+    notice.style.cssText = 'padding:12px;background:#f5f5f7;color:#1d1d1f;font:15px system-ui';
     notice.append('Aeries Enhanced · ' + problem + ' ', retry);
     parent.prepend(notice);
   }

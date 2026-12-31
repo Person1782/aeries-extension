@@ -2,17 +2,16 @@
 .ae {
   width: 100%;
   min-width: 0;
-  --ink: #182230;
-  --muted: #5e6977;
-  --blue: #185cb6;
-  --line: #e4e8ed;
-  --glass: #fff;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --blue: #0066cc;
+  --line: #e2e2e6;
   --solid: #fff;
   --field: #fff;
   --green: #13714b;
   --red: #b23539;
   --tint: #d8eaff;
-  --surface: #f4f7fb;
+  --surface: #f5f5f7;
   --header-height: 86px;
   container: gradebook / inline-size;
   text-align: left;
@@ -28,7 +27,6 @@
   --blue: #96baff;
   --line: #303137;
   --solid: #131418;
-  --glass: var(--solid);
   --surface: #1e2025;
   --field: #22242a;
   --green: #66d9a4;
@@ -47,7 +45,7 @@
 }
 .ae main {
   padding: clamp(16px, 2.5cqw, 32px);
-  background: var(--solid);
+  background: light-dark(var(--surface), var(--solid));
 }
 .ae header,
 .toolbar,
@@ -100,7 +98,7 @@
   overflow-wrap: anywhere;
 }
 .details a {
-  color: inherit;
+  color: var(--blue);
   text-underline-offset: 3px;
 }
 .ae input,
@@ -128,9 +126,8 @@
   line-height: 1.25;
   font-weight: 600;
 }
-.ae header h2 {
+.ae.dark header h2 {
   color: var(--muted);
-  font-weight: 600;
 }
 .ae h3 {
   font-size: 21px;
@@ -336,8 +333,12 @@
   width: 18px;
 }
 .glass {
-  background: var(--glass);
   border-block: 1px solid var(--line);
+}
+.ae:not(.dark) :is(.glass, .category) {
+  background: var(--solid);
+  margin-inline: -10px;
+  padding-inline: 10px;
 }
 .course {
   user-select: none;
@@ -426,7 +427,7 @@
 .mark[data-grade='A']  { color: var(--green); }
 .mark[data-grade='A-'] { color: light-dark(#007269, #63dbcf); }
 .mark[data-grade='B+'] { color: light-dark(#006b99, #73d2fa); }
-.mark[data-grade='B']  { color: var(--blue); }
+.mark[data-grade='B']  { color: light-dark(#185cb6, var(--blue)); }
 .mark[data-grade='B-'] { color: light-dark(#4a53b5, #b0b8ff); }
 .mark[data-grade='C+'] { color: light-dark(#776200, #e3db75); }
 .mark[data-grade='C']  { color: light-dark(#875a00, #f1cf66); }
@@ -646,9 +647,8 @@
     text-align: center;
   }
 }
-.line,
-.row-details {
-  --muted: light-dark(#657180, #afb2bd);
+.ae.dark :is(.line, .row-details) {
+  --muted: #afb2bd;
 }
 .line {
   display: grid;
@@ -670,7 +670,7 @@
   font-size: 0.9em;
 }
 .line:not(.headings) {
-  border-top: 1px solid light-dark(#edf0f4, #26282e);
+  border-top: 1px solid light-dark(#ededf0, #26282e);
   cursor: text;
 }
 .ae input.number:is(.percent, .impact) {
@@ -722,7 +722,7 @@
   top: calc(50% - 4px);
   height: 8px;
   width: 8px;
-  background: light-dark(#146bd3, var(--blue));
+  background: var(--blue);
   border-radius: 50%;
 }
 .dot + .rowname {
@@ -929,7 +929,6 @@
 @container gradebook (max-width: 430px) {
   .ae .gpa-total { gap: 6px; }
   .gpa-total strong { font-size: 24px; }
-  .gpa-total small span { display: none; }
   .gpa-numbers { justify-content: space-between; width: 100%; gap: 8px; }
 }
 @media (max-width: 620px) {
@@ -1253,6 +1252,9 @@
 }
 
 /* Class color marks the course. Marks, impact and projected values keep their own colors. */
+.ae:not(.dark) :is(.overview, .category-heading, .course:hover, .history-list .highlight) {
+  --muted: #5c5c61;
+}
 .ae:not([data-scheme="classic"]) {
   --gutter: clamp(16px, 2.5cqw, 32px);
   & .course, & .overview, & .category-heading, & .chart {
@@ -1278,22 +1280,21 @@
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
     background: var(--wash);
-    color: var(--title);
+    color: light-dark(var(--ink), var(--title));
     box-shadow: inset 5px 0 var(--stripe);
     border: 0;
   }
-  & .overview .details { color: light-dark(var(--title), var(--muted)); }
   & .numbers, & .category-heading strong { color: var(--ink); }
   &:not(.dark) .overview .mark { background: var(--solid); }
-  & .category { border-color: transparent; }
+  & .category { border: 0; }
   & .category-heading {
     --bar: light-dark(color-mix(in srgb, var(--course) 7%, var(--solid)), var(--surface));
     padding-block: 12px;
     background: var(--bar);
     box-shadow: 10px 0 var(--bar), -10px 0 var(--bar);
-    color: light-dark(var(--title), var(--ink));
+    color: var(--ink);
   }
-  &.dark .category-heading svg { color: var(--title); }
+  & .category-heading svg { color: var(--title); }
   & .history-list .highlight { background: color-mix(in srgb, var(--course) 16%, var(--solid)); }
 }
 .ae[data-scheme="navy"] {
