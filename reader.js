@@ -41,7 +41,8 @@ const AeriesReader = (() => {
         .filter(n => n.nodeType === 3)
         .map(text)
         .filter(Boolean)
-        .join(' ');
+        .join(' ')
+        .replace(/^\*\s*/, '');
       const right = card.querySelector('[class*="RightSide"]');
       const info = lines(right).join(' ');
       const mark = info.match(/(?:^|\s)([A-F][+\-−]?|P|NP|CR|NC|I)(?=$|\s|\()/i)?.[1] || '';

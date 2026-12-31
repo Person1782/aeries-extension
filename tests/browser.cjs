@@ -18,7 +18,7 @@ function summary(blank) {
         (score, i) => `<table>
    <tr><td></td><td></td><td></td><td>Fall</td><td>P${i + 1}</td></tr>
    <tr><td><div class="CardWithPeriod"><div class="TextHeading">${['English 1-A', 'Math', 'History', 'Physics', 'Test', 'Art'][i]}</div>
-    Example, Teacher <span class="RightSide">${blank ? '' : score}</span><span class="footer">Missing: 0</span></div></td></tr></table>`
+    ${i === 3 ? '* ' : ''}Example, Teacher <span class="RightSide">${blank ? '' : score}</span><span class="footer">Missing: 0</span></div></td></tr></table>`
       )
       .join('')
   );
@@ -125,6 +125,7 @@ function detail(changed = false) {
     assert.equal(await p.locator('.subject').count(), 0);
     const accent = el => el.evaluate(n => getComputedStyle(n).getPropertyValue('--course').trim());
     const courseRow = i => p.locator('.course').nth(i);
+    assert.deepEqual(await courseRow(3).locator('.details span').allTextContents(), ['Period 4', 'Example, Teacher']);
     const choose = async (page, name) => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await page.getByText(name, { exact: true }).click();

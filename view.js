@@ -181,7 +181,7 @@ const GradeView = (() => {
       if (!cumulative?.credits)
         return heading + '<small>' + (cumulative?.credits === 0 ? 'No high school grades to count yet.' : 'Reading transcript…') + '</small>';
       return button('cumulative', `<strong>${cumulative.gpa.toFixed(2)}</strong>
-        <span>${heading}<small>Unweighted estimate<span> · Grades 9–12</span></small></span>${icon('right')}`,
+        <span>${heading}<small>Unweighted estimate</small></span>${icon('right')}`,
         'gpa-total');
     }
     function cumulativePanel() {
