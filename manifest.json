@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Aeries Enhanced",
   "version": "0.1.34",
-  "description": "Try scores in Fremont Unified Aeries, compare three saved drafts per class, and see how your cumulative GPA could change.",
+  "description": "Edit assignment scores in Aeries to see how your class grade and cumulative GPA could change. Built for Fremont Unified (FUSD).",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage"],
   "background": { "service_worker": "storage.js" },
