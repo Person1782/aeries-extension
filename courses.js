@@ -59,12 +59,11 @@ const Courses = (() => {
       .replace(/^pe(9|10|1112)$/, 'physicaleducation$1');
     return aliases.get(value) || value;
   }
-  function supports(year) {
-    return !year || year.replace(/\s/g, '').replace(/^(\d\d)[-–]/, '20$1-').replace(/[-–](20)?/, '-') === db.year;
-  }
+  const normalizeYear = year => year.replace(/\s/g, '').replace(/^(\d\d)[-–]/, '20$1-').replace(/[-–](20)?/, '-');
+  const supports = year => !year || normalizeYear(year) === db.year;
 
   // Build once for the selected school. Repeated aliases are safe only if the credit agrees.
-  function lookup(school, year) {
+  function lookup(school, year, list = supports(year) ? db.uc : null) {
     const index = new Map();
     const review = title => ({ title, level: gpa.level(title), credit: 'Standard', review: true });
     function add(name, entry) {
@@ -76,8 +75,8 @@ const Courses = (() => {
         index.set(id, review(name));
       } else if (name === entry.title || /^\(?APEX\b/i.test(old.title)) index.set(id, entry);
     }
-    if (Object.hasOwn(db.schools, school) && supports(year)) {
-      for (const [sites, , bonus, title, ...names] of db.uc) {
+    if (Object.hasOwn(db.schools, school) && list) {
+      for (const [sites, , bonus, title, ...names] of list) {
         if (!sites.split(' ').includes(school)) continue;
         const entry = { title, level: gpa.level(title), credit: bonus ? 'Approved' : 'Standard' };
         for (const name of [title, ...names]) add(name, entry);
@@ -85,16 +84,17 @@ const Courses = (() => {
       for (const [sites, code, title, area] of db.district) {
         if (!sites.split(' ').includes(school)) continue;
         const uc = index.get(key(title));
-        const entry = area === 'n/a'
+        // Today's district status cannot override an earlier year's UC approval.
+        const entry = area === 'n/a' && list === db.uc
           ? uc ? review(title) : { title, level: gpa.level(title), credit: 'Exclude' }
           : uc || review(title);
         add(title, entry);
         if (code) add(code, entry);
       }
     }
-    return ({ name, code }) => {
+    return ({ name = '', code }) => {
       const suffix = name.match(/\s+((?:20)?2\d\s*[-–]\s*(?:20)?2\d)$/);
-      if (suffix && !supports(suffix[1])) return review(name);
+      if (suffix && normalizeYear(suffix[1]) !== normalizeYear(year || db.year)) return review(name);
       const label = suffix ? name.slice(0, suffix.index) : name;
       const number = code || label.match(/\b\d{5}\b/)?.[0];
       const byCode = index.get(number);
@@ -106,6 +106,14 @@ const Courses = (() => {
       return review(district?.length === 1 ? district[0][2] : name);
     };
   }
-  return { schoolId, lookup, supports };
+  // Earlier lists contain only honors matches, so use them only for counting past bonuses.
+  function honorsLookup(school) {
+    const byYear = new Map();
+    return (row, start) => {
+      if (!byYear.has(start)) byYear.set(start, lookup(school, start + '-' + (start + 1), db.prior[start]));
+      return byYear.get(start)(row).credit === 'Approved';
+    };
+  }
+  return { schoolId, lookup, supports, honorsLookup };
 })();
 if (typeof module !== 'undefined') module.exports = Courses;

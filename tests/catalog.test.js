@@ -21,6 +21,19 @@ const Courses = require('../courses.js');
 const GPA = require('../gpa.js');
 const american = Courses.lookup('AHS', '2026–2027');
 
+test('previous semesters use honors approval for that school and year', () => {
+  const mission = Courses.honorsLookup('MSJHS');
+  const seminar = { name: 'AP Seminar' };
+  assert.ok(mission(seminar, 2025));
+  assert.ok(!mission(seminar, 2026));
+  assert.ok(!Courses.honorsLookup('AHS')(seminar, 2025));
+  assert.ok(mission({ code: '41409' }, 2025));
+  assert.ok(!mission({ name: 'AP Wld Hist 26-27' }, 2025));
+  assert.ok(!mission({ name: 'AP Wld Hist' }, 2023));
+  assert.ok(Courses.honorsLookup('WHS')({ name: 'AP European History' }, 2024));
+  assert.ok(Courses.honorsLookup('KHS')({ name: 'Linear Algebra' }, 2024));
+});
+
 test('all school names and abbreviations match, unrelated names do not', () => {
   for (const [id, [, name]] of Object.entries(catalog.schools)) {
     assert.equal(Courses.schoolId(name + ' - Grade 10'), id);

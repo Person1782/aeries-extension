@@ -50,19 +50,28 @@ for row in csv.reader(io.StringIO(fetch(SHEET))):
     district.append([schools, code, clean(row[7]), area])
 assert district
 
-# Store a single copy when several campuses publish the same course and aliases.
-courses = {}
-for school, (number, _) in SCHOOLS.items():
-    data = json.loads(fetch(f'{UC}/{number}/list/{YEAR_ID}'))
-    assert data['academicYearId'] == YEAR_ID and data['courses']
-    for c in data['courses']:
-        assert c['institutionId'] == number and c['isHonors'] in (0, 1)
-        title, area = clean(c['title']), c['subjectAreaCode']
-        assert title and area in list('abcdefg')
-        names = dict.fromkeys([title, *abbreviations(c['transcriptAbbreviations'])])
-        key = (area, c['isHonors'], *names)
-        courses.setdefault(key, []).append(school)
-uc = [[' '.join(schools), *row] for row, schools in courses.items()]
+def course_list(year_id):
+    courses = {}
+    for school, (number, _) in SCHOOLS.items():
+        data = json.loads(fetch(f'{UC}/{number}/list/{year_id}'))
+        assert data['academicYearId'] == year_id and data['courses']
+        rows = []
+        for c in data['courses']:
+            assert c['institutionId'] == number and c['isHonors'] in (0, 1)
+            title, area = clean(c['title']), c['subjectAreaCode']
+            assert title and area in list('abcdefg')
+            names = dict.fromkeys([title, *abbreviations(c['transcriptAbbreviations'])])
+            rows.append((area, c['isHonors'], *names))
+        # Prior terms only need honors courses and conflicting aliases.
+        honors = {name for _, bonus, *names in rows if bonus for name in names}
+        for row in rows:
+            if year_id == YEAR_ID or honors.intersection(row[2:]):
+                courses.setdefault(row, []).append(school)
+    return [[' '.join(schools), *row] for row, schools in courses.items()]
+
+
+uc = course_list(YEAR_ID)
+prior = {int(YEAR[:4]) - n: course_list(YEAR_ID - n) for n in (1, 2)}
 
 
 def line(value):
@@ -85,7 +94,16 @@ const CourseCatalog = {{
   uc: [
 {rows(uc)}
   ],
+  // Earlier school years, for counting honors points already earned.
+  prior: {{
+    {int(YEAR[:4]) - 1}: [
+{rows(prior[int(YEAR[:4]) - 1])}
+    ],
+    {int(YEAR[:4]) - 2}: [
+{rows(prior[int(YEAR[:4]) - 2])}
+    ],
+  }},
 }};
 if (typeof module !== 'undefined') module.exports = CourseCatalog;
 """, encoding='utf-8')
-print(f'{len(district)} FUSD listings, {sum(map(len, courses.values()))} UC listings across {len(SCHOOLS)} schools')
+print(f'{len(district)} FUSD listings, {sum(len(row[0].split()) for row in uc)} UC listings across {len(SCHOOLS)} schools')
